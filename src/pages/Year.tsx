@@ -109,7 +109,7 @@ export function YearPage({ year, setYear, openMonth, openStory }: { year: number
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4 lg:gap-x-10">
         <Stat label={t.income} value={money(total.income)} tone="bg-income" />
         <Stat label={t.expenses} value={money(total.expense)} tone="bg-expense" />
-        <Stat label={t.profit} value={money(total.income - total.expense)} />
+        <Stat label={t.profit} value={money(total.income - total.expense)} warn={total.income < total.expense} />
         <Stat label={t.avgExpense} value={money(roundTo(total.expense / active))} />
       </div>
 

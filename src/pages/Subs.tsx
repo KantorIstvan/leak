@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from '@phosphor-icons/react'
 import { add, chargeId, remove, syncSubs, undoable, update } from '../cloud'
@@ -74,7 +74,17 @@ export function SubsPage() {
       </PageHeader>
       <p className="mb-6 max-w-[65ch] text-sm text-zinc-600 md:-mt-3 dark:text-zinc-400">{t.subsHint}</p>
 
-      {subs && !subs.length && <Empty title={t.emptySubs} />}
+      {subs && !subs.length && (
+        <Empty
+          title={t.emptySubs}
+          action={
+            <Button variant="primary" onClick={() => setEditing('new')}>
+              <Plus size={16} weight="bold" />
+              {t.newSub}
+            </Button>
+          }
+        />
+      )}
 
       {due.length > 0 && (
         <Card title={t.reviewTitle} hint={t.reviewHint} className="anim-fade mb-8">
@@ -134,10 +144,10 @@ export function SubsPage() {
           <ul className={`${cardCls} grid content-start pt-1 lg:col-span-2`}>
             {[...subs]
               .sort((a, b) => a.day - b.day)
-              .map((s) => {
+              .map((s, i) => {
                 const c = cat.get(s.categoryId)
                 return (
-                  <li key={s.id} className={`anim-fade-up border-b border-line last:border-0 ${fade(slice, s.id)}`}>
+                  <li key={s.id} style={{ '--i': i } as CSSProperties} className={`anim-stagger border-b border-line last:border-0 ${fade(slice, s.id)}`}>
                     <button
                       type="button"
                       onClick={() => setEditing(s)}

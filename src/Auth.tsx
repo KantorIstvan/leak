@@ -54,22 +54,6 @@ function why(e: unknown, t: Dict) {
 }
 const code = (e: unknown) => (e as { errors?: { code?: string }[] })?.errors?.[0]?.code
 
-/** Twelve fading bars, as in the examples (CSS, so it also runs with reduced motion: it is a status, not decoration). */
-export function Spinner({ className = '' }: { className?: string }) {
-  return (
-    // aria-hidden: the button it sits in says aria-busy.
-    <span aria-hidden className={`relative inline-block size-4 ${className}`}>
-      {Array.from({ length: 12 }, (_, i) => (
-        <span
-          key={i}
-          className="spinner-bar absolute top-0 left-[calc(50%-1px)] h-[30%] w-0.5 origin-[50%_166%] rounded-full bg-current"
-          style={{ rotate: `${i * 30}deg`, animationDelay: `${-1.1 + i * 0.1}s` }}
-        />
-      ))}
-    </span>
-  )
-}
-
 /**
  * Opens to its content's height and closes to nothing: the height is measured with resize() and animated by Motion,
  * while the content fades and drops in (the Conditional Field example).
@@ -352,9 +336,8 @@ export function EmailSignIn({ t }: { t: Dict }) {
                 {error}
               </p>
             </Reveal>
-            <Button type="submit" variant="primary" aria-busy={busy} className="relative mt-6 w-full">
-              <span className={busy ? 'invisible' : ''}>{t.continue}</span>
-              {busy && <Spinner className="absolute" />}
+            <Button type="submit" variant="primary" aria-busy={busy} className="mt-6 w-full">
+              {t.continue}
             </Button>
           </form>
           {!desktop && (
@@ -392,9 +375,8 @@ export function EmailSignIn({ t }: { t: Dict }) {
                     {error}
                   </p>
                 </Reveal>
-                <Button type="submit" variant="primary" aria-busy={busy} disabled={otp.length < 6 && !busy} className="relative mt-6 w-full">
-                  <span className={busy ? 'invisible' : ''}>{t.verify}</span>
-                  {busy && <Spinner className="absolute" />}
+                <Button type="submit" variant="primary" aria-busy={busy} disabled={otp.length < 6 && !busy} className="mt-6 w-full">
+                  {t.verify}
                 </Button>
               </form>
               <div className="mt-5 flex items-center justify-between gap-4 border-t border-line pt-4">

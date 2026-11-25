@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CaretUpDown, Check, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
@@ -103,24 +103,61 @@ function useBusy() {
   return [busy, run] as const
 }
 
-/** An async onClick disables the button until it settles, so a double click cannot save twice. */
+/** Twelve fading bars (CSS, so it also runs with reduced motion: it is a status, not decoration). */
+export function Spinner({ className = '' }: { className?: string }) {
+  return (
+    // aria-hidden: the button it sits in says aria-busy.
+    <span aria-hidden className={`relative inline-block size-4 ${className}`}>
+      {Array.from({ length: 12 }, (_, i) => (
+        <span
+          key={i}
+          className="spinner-bar absolute top-0 left-[calc(50%-1px)] h-[30%] w-0.5 origin-[50%_166%] rounded-full bg-current"
+          style={{ rotate: `${i * 30}deg`, animationDelay: `${-1.1 + i * 0.1}s` }}
+        />
+      ))}
+    </span>
+  )
+}
+
+/** True inside a Form while it saves, so its submit button can show the wait. */
+const Saving = createContext(false)
+
+/**
+ * An async onClick disables the button until it settles, so a double click cannot save twice. While that runs (or the
+ * Form it submits saves, or the caller says aria-busy) the button keeps full strength as the others dim, and past
+ * 400ms its label gives way to a spinner of the same size, so nothing moves.
+ */
 export function Button({
   variant = 'secondary',
   className = '',
   onClick,
   disabled,
+  children,
   ...p
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & { variant?: Variant; onClick?: (e: MouseEvent<HTMLButtonElement>) => unknown }) {
   const [busy, run] = useBusy()
+  const saving = useContext(Saving) && p.type === 'submit'
+  const working = busy || saving || p['aria-busy'] === true
   return (
     <button
       type="button"
-      className={`inline-flex h-11 items-center justify-center gap-2 px-4 text-[13px] md:h-10 font-medium tracking-[0.08em] whitespace-nowrap uppercase transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex h-11 items-center justify-center gap-2 px-4 text-[13px] md:h-10 font-medium tracking-[0.08em] whitespace-nowrap uppercase transition active:scale-[0.98] disabled:pointer-events-none ${working ? 'relative' : 'disabled:opacity-40'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${VARIANTS[variant]} ${className}`}
       disabled={disabled || busy}
-      aria-busy={busy || undefined}
+      aria-busy={working || undefined}
       onClick={(e) => run(() => onClick?.(e))}
       {...p}
-    />
+    >
+      {working ? (
+        <>
+          <span className="late-out inline-flex items-center gap-2">{children}</span>
+          <span className="late absolute inset-0 grid place-items-center">
+            <Spinner />
+          </span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
   )
 }
 
@@ -137,7 +174,7 @@ export function Form({ onSubmit, children }: { onSubmit: () => unknown; children
       }}
     >
       <fieldset disabled={busy} className="grid min-w-0 gap-5">
-        {children}
+        <Saving.Provider value={busy}>{children}</Saving.Provider>
       </fieldset>
     </form>
   )
@@ -345,7 +382,7 @@ export function CurrencySelect({ value, onChange, label, hint, compact }: { valu
 
       {open && (
         <div
-          className={`absolute z-20 overflow-hidden bg-panel shadow-[6px_6px_0] ring-1 shadow-ink/10 ring-ink dark:shadow-black/50 ${
+          className={`anim-pop absolute z-20 overflow-hidden bg-panel shadow-[6px_6px_0] ring-1 shadow-ink/10 ring-ink dark:shadow-black/50 ${
             compact ? 'top-full right-0 mt-2 w-72' : 'inset-x-0 top-[4.75rem]'
           }`}
           onKeyDown={(e) => {
@@ -580,7 +617,8 @@ export function Card({ title, hint, action, children, className = '' }: { title?
   )
 }
 
-export function Stat({ label, value, sub, tone, className = '' }: { label: string; value: string; sub?: string; tone?: string; className?: string }) {
+/** `warn`: the figure is bad news (in the red), so it stands out in the expense colour. A new value rolls in. */
+export function Stat({ label, value, sub, tone, warn, className = '' }: { label: string; value: string; sub?: string; tone?: string; warn?: boolean; className?: string }) {
   return (
     <div className={`${cardCls} min-w-0 pt-3 pb-2 ${className}`}>
       <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] text-zinc-500 uppercase dark:text-zinc-400">
@@ -588,7 +626,9 @@ export function Stat({ label, value, sub, tone, className = '' }: { label: strin
         {label}
       </div>
       {/* Two tiles share a phone's width: a long amount steps down a size instead of being cut. */}
-      <div className={`num mt-2 truncate font-display leading-tight tracking-[-0.02em] sm:text-4xl ${value.length > 12 ? 'text-xl' : value.length > 9 ? 'text-2xl' : 'text-[1.75rem]'}`}>{value}</div>
+      <div className={`num mt-2 truncate font-display leading-tight tracking-[-0.02em] sm:text-4xl ${value.length > 12 ? 'text-xl' : value.length > 9 ? 'text-2xl' : 'text-[1.75rem]'} ${warn ? 'text-expense' : ''}`}>
+        <Roll text={value} className="max-w-full" />
+      </div>
       {sub && <div className="num mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">{sub}</div>}
     </div>
   )
@@ -712,6 +752,9 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
   )
 }
 
+// Below Tailwind's sm a sheet is a bottom sheet (index.css) with a grab handle; the same line the sm: classes draw.
+const bottomQuery = typeof matchMedia === 'undefined' ? null : matchMedia('(max-width: 639.98px)')
+
 /**
  * Bottom sheet on phones, centred dialog on desktop. Children mount only while open, so forms reset.
  * The field marked data-autofocus gets the focus: React's autoFocus fires while the dialog is still closed, and
@@ -720,15 +763,51 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const down = useRef<EventTarget | null>(null)
+  const drag = useRef<{ y: number; dy: number; v: number; at: number } | null>(null)
   const { t } = useApp()
   useEffect(() => {
     const d = ref.current!
     if (open && !d.open) {
+      d.style.transform = d.style.transition = '' // left by a drag that closed it
       d.showModal()
       d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     }
     if (!open && d.open) d.close()
   }, [open])
+  // Phones: the handle and the title bar drag the sheet. Down it follows the finger and, pulled a third of the way or
+  // flicked, closes; up it gives less the further it goes, and springs back when let go (rubber banding).
+  const letGo = (e: ReactPointerEvent<HTMLElement>) => {
+    const g = drag.current
+    const d = ref.current!
+    if (!g) return
+    drag.current = null
+    const flick = g.dy > 24 && g.v > 0.5 && e.timeStamp - g.at < 100
+    const away = e.type === 'pointerup' && (g.dy > d.offsetHeight / 3 || flick)
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    d.style.transition = still ? '' : away ? 'transform 200ms ease-in' : 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)'
+    d.style.transform = away ? 'translateY(100%)' : ''
+    if (away) setTimeout(onClose, still ? 0 : 200)
+  }
+  const grab = {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      // The close button stays a button: capturing its pointer would take the click away from it.
+      if (!bottomQuery?.matches || e.button !== 0 || !e.isPrimary || (e.target as Element).closest('button')) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      drag.current = { y: e.clientY, dy: 0, v: 0, at: e.timeStamp }
+      ref.current!.style.transition = 'none'
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const g = drag.current
+      if (!g) return
+      const dy = e.clientY - g.y
+      g.v = (dy - g.dy) / Math.max(1, e.timeStamp - g.at)
+      g.dy = dy
+      g.at = e.timeStamp
+      ref.current!.style.transform = `translateY(${dy > 0 ? dy : -12 * Math.log1p(-dy / 12)}px)`
+    },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+  }
   return (
     <dialog
       ref={ref}
@@ -742,8 +821,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       {/* The body is the only scroller: it shrinks to what the dialog's max-height leaves after the header and border. */}
       {open && (
         <>
-          <span className="mx-auto mt-2 h-1 w-9 shrink-0 bg-ink/25 sm:hidden" aria-hidden />
-          <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2 pb-3 sm:px-6 sm:pt-6 sm:pb-4">
+          <span {...grab} className="mx-auto mt-2 h-1 w-9 shrink-0 touch-none bg-ink/25 sm:hidden" aria-hidden />
+          <header {...grab} className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2 pb-3 max-sm:touch-none sm:px-6 sm:pt-6 sm:pb-4">
             <h2 className="font-display text-2xl leading-tight tracking-[-0.01em]">{title}</h2>
             <IconButton label={t.cancel} onClick={onClose}>
               <X size={18} />
@@ -920,6 +999,9 @@ export function Donut({
   )
 }
 
+/** Bars move to a new length (and colour) instead of jumping; a transition, so a second change turns them mid-way. */
+export const glide = 'motion-safe:transition-[width,height,background-color] motion-safe:duration-600 motion-safe:ease-[cubic-bezier(0.16,1,0.3,1)]'
+
 /** Fades and slightly blurs a row while another item of its chart is hovered. */
 export const fade = (active: string | null | undefined, id: string) =>
   `transition-[opacity,filter] duration-200 ${active && active !== id ? 'opacity-35 blur-[1px]' : ''}`
@@ -989,7 +1071,7 @@ export function CategoryBars({
                     <span className="ml-2 inline-block w-14 text-right text-zinc-500 dark:text-zinc-400">{pct.format(r.share)}</span>
                   </span>
                 </div>
-                <div className="anim-grow h-1.5 origin-left" style={{ width: `${Math.max(2, (r.amount / max) * 100)}%`, background: c?.color ?? '#a1a1aa' }} />
+                <div className={`anim-grow h-1.5 origin-left ${glide}`} style={{ width: `${Math.max(2, (r.amount / max) * 100)}%`, background: c?.color ?? '#a1a1aa' }} />
               </div>
             </li>
           )

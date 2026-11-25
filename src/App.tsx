@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ClerkFailed, useAuth } from '@clerk/react'
+import { ClerkFailed, ClerkLoading, useAuth } from '@clerk/react'
 import { ArrowsClockwise, CalendarBlank, CaretRight, ChartBar, CloudSlash, DotsThree, Drop, GearSix, GithubLogo, GoogleLogo, MagnifyingGlass, Plus, Question, SidebarSimple, Tag, Target, type Icon } from '@phosphor-icons/react'
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { EmailSignIn, UserButton } from './Auth'
@@ -12,7 +12,7 @@ import { DATA_COLORS, db, DEFAULT_SETTINGS, type Theme, type Tx } from './db'
 import { dicts } from './i18n'
 import { formatMoney, monthOf, ssoReturn, today } from './lib'
 import { TxForm } from './TxSheet'
-import { Button, Ctx, Sheet, type AppCtx } from './ui'
+import { Button, Ctx, Sheet, Spinner, type AppCtx } from './ui'
 import { MonthPage } from './pages/Month'
 import { YearPage } from './pages/Year'
 import { YearStory } from './pages/Story'
@@ -201,14 +201,28 @@ export default function App() {
   // Clerk could not load (offline, or its servers are down), so nobody can sign in: show what this device has.
   if (!isLoaded)
     return (
-      <ClerkFailed>
-        <OfflineStart />
-      </ClerkFailed>
+      <>
+        <ClerkLoading>
+          <Loading />
+        </ClerkLoading>
+        <ClerkFailed>
+          <OfflineStart />
+        </ClerkFailed>
+      </>
     )
-  if (finishing) return null
+  if (finishing) return <Loading />
   if (!isSignedIn) return <SignedOut />
   if (data === 'failed') return <NoConnection />
-  return data === 'ready' ? <Main /> : null
+  return data === 'ready' ? <Main /> : <Loading />
+}
+
+/** The window while Clerk loads, a new device syncs or a sign-in finishes: empty for 400ms, then a spinner. */
+function Loading() {
+  return (
+    <div className="late grid min-h-dvh place-items-center text-zinc-500 dark:text-zinc-400">
+      <Spinner className="size-6" />
+    </div>
+  )
 }
 
 /** Full-window message under the logo, for the screens before the app proper. */

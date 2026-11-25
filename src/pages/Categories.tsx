@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -7,7 +7,7 @@ import { BUCKETS, db, type Bucket, type Category, type Kind } from '../db'
 import { ICON_GROUPS, ICONS } from '../icons'
 import { hexToHsv, hsvToHex, parseAmount, toInput } from '../lib'
 import {
-  BUCKET_BG, Button, Card, CatIcon, ConfirmButton, Field, Form, inputCls, MoneyInput, PageHeader, SearchInput, Segmented, Sheet, useApp, useCategoryUsage,
+  BUCKET_BG, Button, Card, CatIcon, ConfirmButton, Field, Form, inputCls, MoneyInput, PageHeader, popCls, SearchInput, Segmented, Sheet, useApp, useCategoryUsage,
   Switch,
 } from '../ui'
 
@@ -21,8 +21,8 @@ export function CategoriesPage() {
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
       {list
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((c) => (
-          <li key={c.id}>
+        .map((c, i) => (
+          <li key={c.id} className="anim-stagger" style={{ '--i': i } as CSSProperties}>
             <button
               type="button"
               onClick={() => setEditing(c)}
@@ -255,7 +255,7 @@ export function ColorPicker({ value, onChange, preview }: { value: string; onCha
       </div>
 
       {open && (
-        <div className="anim-pop absolute inset-x-0 top-full z-30 mt-2 grid gap-3 rounded-xl bg-zinc-50 p-3 shadow-2xl ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
+        <div className={`${popCls} inset-x-0 top-full z-30 grid gap-3 p-3`}>
           <div
             role="slider"
             tabIndex={0}

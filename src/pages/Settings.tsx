@@ -7,7 +7,7 @@ import { StatusBadge, type BadgeState } from '../Badge'
 import { decodeCsv, missing, readCsv, sameName, toCsv, type Row } from '../csv'
 import { BUCKETS, DATA_COLORS, db, exportBackup, rekey, type Backup, type Bucket, type DataColor, type Kind } from '../db'
 import { monthOf, today } from '../lib'
-import { BUCKET_BG, Button, Card, ConfirmButton, CurrencySelect, PageHeader, Segmented, Select, Switch, useApp, useCatChart, useMonthlyIncome } from '../ui'
+import { BUCKET_BG, Button, Card, chipCls, ConfirmButton, CurrencySelect, PageHeader, Segmented, Select, Switch, useApp, useCatChart, useMonthlyIncome } from '../ui'
 import { desktop } from '../clerk'
 import { ShortcutsCard } from '../Commands'
 import { checkForUpdate } from '../Updater'
@@ -99,7 +99,8 @@ function UpdatesCard() {
   return (
     <Card title={t.updates}>
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={run} disabled={state === 'checking'}>
+        {/* Not handed the promise: the badge beside it shows the wait, a spinner in the button would say it twice. */}
+        <Button onClick={() => void run()} disabled={state === 'checking'}>
           {t.checkUpdates}
         </Button>
         {state !== 'idle' && (
@@ -448,11 +449,7 @@ export function Ratios() {
               type="button"
               aria-pressed={on}
               onClick={() => save(p)}
-              className={`num h-8 px-3 text-sm font-medium ring-1 ring-ink ring-inset transition active:scale-95 focus-visible:outline-2 focus-visible:outline-accent ${
-                on
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
-                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-              }`}
+              className={`num ${chipCls(on)}`}
             >
               {BUCKETS.map((b) => p[b]).join(' / ')}
             </button>

@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, CaretRight } from '@phosphor-icons/react'
 import { BUCKETS, db, type Bucket, type Tx } from './db'
 import { ICONS } from './icons'
 import { monthOf, shiftMonth, today, type BucketPlan, type Summary, type Tier } from './lib'
-import { BUCKET_BG, Button, TIER_TEXT, useApp } from './ui'
+import { BUCKET_BG, Button, glide, TIER_TEXT, useApp } from './ui'
 
 // The phone charts. Drawn by hand instead of with Recharts: a finger has no hover, so each one is read by touching
 // it (drag across, or tap a mark) and says what it shows in a line of text beside it. Marks are square, like the
@@ -161,9 +161,9 @@ export function Vessels({ plans }: { plans: BucketPlan[] }) {
                 {[25, 50, 75].map((p) => (
                   <span key={p} className="absolute left-0 h-px w-2 bg-ink/40" style={{ bottom: `${p}%` }} />
                 ))}
-                <div className={`anim-rise absolute inset-x-0 bottom-0 origin-bottom ${BUCKET_BG[b.bucket]}`} style={{ height: `${Math.min(1, used) * 100}%` }} />
+                <div className={`anim-rise absolute inset-x-0 bottom-0 origin-bottom ${glide} ${BUCKET_BG[b.bucket]}`} style={{ height: `${Math.min(1, used) * 100}%` }} />
               </div>
-              {over > 0 && <div className="anim-rise absolute inset-x-0 bottom-[calc(100%-1.75rem+2px)] origin-bottom bg-expense" style={{ height: `calc(${over} * (1.75rem - 2px))` }} />}
+              {over > 0 && <div className={`anim-rise absolute inset-x-0 bottom-[calc(100%-1.75rem+2px)] origin-bottom bg-expense ${glide}`} style={{ height: `calc(${over} * (1.75rem - 2px))` }} />}
               <span className="num absolute top-0 right-0 text-[11px] text-zinc-500 dark:text-zinc-400">{Math.round(used * 100)}%</span>
             </div>
             <div className="num mt-2 truncate text-[15px] font-medium">{fit(b.actual)}</div>

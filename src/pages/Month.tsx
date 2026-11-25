@@ -4,7 +4,7 @@ import { ArrowsClockwise, CheckCircle, Drop, Equals, Fire, Plus, Receipt, Target
 import { db, type Kind, type Tx } from '../db'
 import { earned, hitTarget, insights, investedOf, monthOf, monthScore, savingsIncome, plan, ranked, ratiosFor, shiftMonth, summarize, tierOf, today, type Summary, type Tier } from '../lib'
 import { chargeId } from '../cloud'
-import { BUCKET_BG, Button, TIER_TEXT, Card, CatIcon, CategoryBars, PageHeader, PeriodNav, PeriodPicker, Segmented, Stat, useApp, usePhone } from '../ui'
+import { BUCKET_BG, Button, TIER_TEXT, Card, CatIcon, CategoryBars, glide, PageHeader, PeriodNav, PeriodPicker, Roll, Segmented, Stat, useApp, usePhone } from '../ui'
 import { SpendPace, Vessels } from '../charts'
 import { TxBrowser } from '../TxBrowser'
 
@@ -66,7 +66,9 @@ export function MonthPage({ month, setMonth, onAdd, onEdit }: { month: string; s
         // Phones lead with the one number the month is about, then the two it comes from on a single line.
         <section>
           <div className="text-[11px] font-medium tracking-[0.12em] text-zinc-500 uppercase dark:text-zinc-400">{t.remaining}</div>
-          <div className={`num mt-1.5 truncate font-display text-[2.75rem] leading-none tracking-[-0.03em] ${remaining < 0 ? 'text-expense' : ''}`}>{money(remaining)}</div>
+          <div className={`num mt-1.5 truncate font-display text-[2.75rem] leading-none tracking-[-0.03em] ${remaining < 0 ? 'text-expense' : ''}`}>
+            <Roll text={money(remaining)} className="max-w-full" />
+          </div>
           {sum.income > 0 && <div className="num mt-2 text-[13px] text-zinc-500 dark:text-zinc-400">{t.ofIncome(pct(remaining))}</div>}
           <dl className="mt-5 grid grid-cols-2 divide-x divide-line border-y border-line">
             {[
@@ -79,7 +81,9 @@ export function MonthPage({ month, setMonth, onAdd, onEdit }: { month: string; s
                   <span className="truncate">{f.label}</span>
                   {f.sub && <span className="num ml-auto tracking-normal">{f.sub}</span>}
                 </dt>
-                <dd className={`num mt-1.5 truncate font-display leading-tight tracking-[-0.02em] ${f.value.length > 11 ? 'text-lg' : 'text-[1.375rem]'}`}>{f.value}</dd>
+                <dd className={`num mt-1.5 truncate font-display leading-tight tracking-[-0.02em] ${f.value.length > 11 ? 'text-lg' : 'text-[1.375rem]'}`}>
+                  <Roll text={f.value} className="max-w-full" />
+                </dd>
               </div>
             ))}
           </dl>
@@ -91,6 +95,7 @@ export function MonthPage({ month, setMonth, onAdd, onEdit }: { month: string; s
           label={t.remaining}
           value={money(remaining)}
           sub={sum.income ? t.ofIncome(pct(remaining)) : undefined}
+          warn={remaining < 0}
         />
         <Stat label={t.income} value={money(sum.income)} tone="bg-income" />
         <Stat label={t.expenses} value={money(sum.expense)} sub={sum.income ? t.ofIncome(pct(sum.expense)) : undefined} tone="bg-expense" />
@@ -126,7 +131,7 @@ export function MonthPage({ month, setMonth, onAdd, onEdit }: { month: string; s
                           </span>
                         </div>
                         <div className="mt-2 h-2 overflow-hidden bg-line">
-                          <div className={`h-full ${b.left < 0 ? 'bg-expense' : BUCKET_BG[b.bucket]}`} style={{ width: `${fill}%` }} />
+                          <div className={`anim-grow h-full origin-left ${glide} ${b.left < 0 ? 'bg-expense' : BUCKET_BG[b.bucket]}`} style={{ width: `${fill}%` }} />
                         </div>
                         <div className="num mt-1.5 flex justify-between gap-3 text-xs text-zinc-600 dark:text-zinc-400">
                           <span className={b.left < 0 ? 'font-medium text-expense' : ''}>
@@ -160,7 +165,7 @@ export function MonthPage({ month, setMonth, onAdd, onEdit }: { month: string; s
                         </span>
                       </div>
                       <div className="h-1.5 overflow-hidden bg-line">
-                        <div className={`anim-grow h-full origin-left ${spent > limit ? 'bg-expense' : ''}`} style={{ width: `${Math.min(100, (spent / limit) * 100)}%`, background: spent > limit ? undefined : c.color }} />
+                        <div className={`anim-grow h-full origin-left ${glide} ${spent > limit ? 'bg-expense' : ''}`} style={{ width: `${Math.min(100, (spent / limit) * 100)}%`, background: spent > limit ? undefined : c.color }} />
                       </div>
                       <span className={`num text-xs ${spent > limit ? 'font-medium text-expense' : 'text-zinc-600 dark:text-zinc-400'}`}>
                         {spent > limit ? t.over(money(spent - limit)) : t.left(money(limit - spent))}

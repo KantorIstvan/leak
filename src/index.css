@@ -144,7 +144,8 @@ dialog.sheet::backdrop {
   @apply bg-zinc-950/40 backdrop-blur-[2px];
 }
 
-/* Command palette: a box near the top, where the eye already is, at every width. */
+/* Command palette: a box near the top, where the eye already is, at every width. It opens without an entrance: it is
+   called up from the keyboard many times a day, and an animation would only slow it down. */
 dialog.palette {
   @apply mx-auto mt-[12vh] w-[min(38rem,calc(100vw-2rem))] max-w-none border-2 border-ink bg-panel p-0 text-zinc-900 shadow-[8px_8px_0] shadow-ink/10 dark:text-zinc-100 dark:shadow-black/50;
 }
@@ -161,12 +162,8 @@ dialog.palette::backdrop {
   dialog.sheet[open] {
     animation: sheet-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  dialog.sheet[open]::backdrop,
-  dialog.palette[open]::backdrop {
+  dialog.sheet[open]::backdrop {
     animation: fade-in 220ms ease-out;
-  }
-  dialog.palette[open] {
-    animation: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   @keyframes sheet-in {
     from {
@@ -180,6 +177,13 @@ dialog.palette::backdrop {
     animation: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
     transform-origin: top;
   }
+  /* A popover grows out of the corner it hangs from, under the button that opened it. */
+  .anim-pop.left-0 {
+    transform-origin: top left;
+  }
+  .anim-pop.right-0 {
+    transform-origin: top right;
+  }
   .anim-fade-up {
     animation: fade-up 280ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -188,6 +192,31 @@ dialog.palette::backdrop {
   }
   .anim-grow {
     animation: grow 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* Rows of a list rise one after another, 30ms apart (--i is the row's index); from the ninth on they come together,
+     so a long list never keeps you waiting. The month's transactions don't: months are flipped through too often. */
+  .anim-stagger {
+    animation: fade-up 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(min(var(--i, 0), 8) * 30ms);
+  }
+  /* A saving goal reached while on screen: the card jumps, overshooting a little as it settles, and its tick draws
+     itself in. Rare and worth it, so bigger than anything else in the app. After .anim-stagger, so it wins. */
+  .anim-cheer {
+    animation: cheer 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 150ms;
+  }
+  @keyframes cheer {
+    40% {
+      transform: scale(1.04);
+    }
+  }
+  .anim-draw {
+    stroke-dasharray: 1;
+    animation: draw 400ms ease-out 400ms backwards;
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
   }
   .roll-in {
     animation: fade-in 150ms ease-out;
@@ -253,7 +282,7 @@ dialog.palette::backdrop {
 [data-tip]:focus-visible::after {
   content: attr(data-tip);
   @apply pointer-events-none absolute top-full left-1/2 z-30 mt-1.5 -translate-x-1/2 rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900;
-  animation: tip-in 120ms 400ms both;
+  animation: appear 120ms 400ms both;
 }
 /* Beside the button instead of under it, for the collapsed sidebar. */
 [data-tip][data-tip-side='right']:hover::after,
@@ -263,13 +292,22 @@ dialog.palette::backdrop {
   margin: 0 0 0 0.5rem;
   translate: 0 -50%;
 }
-@keyframes tip-in {
+@keyframes appear {
   from {
     opacity: 0;
   }
 }
 
-/* <Spinner> (Auth.tsx): twelve bars fading in turn. Runs with reduced motion too: it says something is happening. */
+/* A wait shows itself only once it passes 400ms, so a quick start or save never flashes a spinner: .late comes in
+   then, .late-out (the busy button's label) goes. Opacity only, so they run with reduced motion too. */
+.late {
+  animation: appear 200ms 400ms backwards;
+}
+.late-out {
+  animation: appear 200ms 400ms reverse forwards;
+}
+
+/* <Spinner> (ui.tsx): twelve bars fading in turn. Runs with reduced motion too: it says something is happening. */
 .spinner-bar {
   animation: spinner-fade 1.2s linear infinite;
 }
