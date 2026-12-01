@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convert, cross, parseRate } from './fx'
+import { convert, cross, lookup, parseRate } from './fx'
 
 const quotes = [
   { date: '2026-10-23', base: 'EUR', quote: 'HUF', rate: 366.73 },
@@ -22,5 +22,18 @@ describe('fx', () => {
     expect(parseRate(' 0.0027268 ')).toBe(0.0027268)
     expect(parseRate('0')).toBeNull()
     expect(parseRate('1,2,3')).toBeNull()
+  })
+
+  it('gives a day of a series the rate last published by then', () => {
+    const series = [
+      { date: '2026-10-23', base: 'EUR', quote: 'HUF', rate: 366 }, // a Friday
+      { date: '2026-10-26', base: 'EUR', quote: 'HUF', rate: 370 },
+    ]
+    const on = lookup(series, 'HUF', 'EUR')
+    expect(on('2026-10-25')).toBeCloseTo(1 / 366, 12) // Sunday: Friday's
+    expect(on('2026-10-26')).toBeCloseTo(1 / 370, 12)
+    expect(on('2026-12-01')).toBeCloseTo(1 / 370, 12)
+    expect(on('2026-10-01')).toBeCloseTo(1 / 366, 12) // before them all: the first
+    expect(() => lookup(series, 'GBP', 'EUR')).toThrow()
   })
 })

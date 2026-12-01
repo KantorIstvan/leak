@@ -15,7 +15,7 @@ const OVERHEAD = 12 + 16
 export const SEALED: Record<string, string[]> = {
   categories: ['name', 'monthly_limit', 'icon', 'color'], // the icon and color say what a category is as plainly as its name
   txs: ['note', 'amount', 'orig_amount', 'tags'],
-  goals: ['name', 'target', 'saved'],
+  goals: ['name', 'target', 'saved', 'saved_in'],
   subs: ['name', 'amount'],
 }
 // Text columns since encryption: a value an older version saved comes back as a numeric string.

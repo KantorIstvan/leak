@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, ty
 import { useClerk, useUser } from '@clerk/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DownloadSimple, GithubLogo, Globe, SignOut, UploadSimple, UserGear } from '@phosphor-icons/react'
-import { add, replaceAll, saveSettings, syncStatus, undoable, wipeAll } from '../cloud'
+import { add, replaceAll, saveSettings, switchCurrency, syncStatus, undoable, wipeAll } from '../cloud'
 import { StatusBadge, type BadgeState } from '../Badge'
 import { decodeCsv, missing, readCsv, sameName, toCsv, type Row } from '../csv'
 import { BUCKETS, DATA_COLORS, db, exportBackup, rekey, type Backup, type Bucket, type DataColor, type Kind } from '../db'
@@ -62,9 +62,7 @@ export function SettingsPage() {
               <Segmented label={t.catChart} value={chart} onChange={setChart} options={(['donut', 'treemap'] as const).map((v) => ({ value: v, label: t.catCharts[v] }))} />
               <span className="text-xs text-zinc-600 dark:text-zinc-400">{t.catChartHint}</span>
             </div>
-            <div className="max-w-sm">
-              <CurrencySelect label={t.currency} hint={t.currencyHint} value={s.currency} onChange={(currency) => update({ currency })} />
-            </div>
+            <CurrencyField />
           </div>
         </Card>
 
@@ -80,6 +78,61 @@ export function SettingsPage() {
         <Credit />
       </div>
     </>
+  )
+}
+
+/**
+ * The base currency. Once anything holds an amount, a change asks first: convert every amount into the new currency,
+ * or keep the numbers, for when they were meant in it all along (cloud's switchCurrency).
+ */
+function CurrencyField() {
+  const { t, s } = useApp()
+  const [to, setTo] = useState<string | null>(null)
+  const [msg, setMsg] = useState<Msg | null>(null)
+  const held = useLiveQuery(async () => (await db.txs.count()) + (await db.subs.count()) + (await db.goals.count()) + (await db.categories.filter((c) => !!c.limit).count()) > 0)
+
+  function pick(code: string) {
+    if (msg?.state === 'busy') return
+    if (code === s.currency) return setTo(null)
+    if (held === false) return void update({ currency: code })
+    setTo(code)
+    setMsg(null)
+  }
+
+  async function run(keep: boolean) {
+    const code = to!
+    setTo(null)
+    setMsg({ state: 'busy', label: t.currencySwitching })
+    try {
+      await switchCurrency(code, keep)
+      setMsg({ state: 'done', label: t.currencySwitched })
+    } catch (e) {
+      console.error(e)
+      setMsg({ state: 'error', label: t.currencyStopped, detail: t.currencyFailed })
+    }
+  }
+
+  return (
+    <div>
+      <div className="max-w-sm">
+        <CurrencySelect label={t.currency} hint={t.currencyHint} value={s.currency} onChange={pick} />
+      </div>
+      {to && (
+        <div className="anim-pop mt-4 grid gap-3 rounded-lg bg-zinc-100 p-3 text-sm dark:bg-zinc-800/70">
+          <p>{t.currencyAsk(s.currency, to)}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" onClick={() => setTo(null)}>
+              {t.cancel}
+            </Button>
+            <Button onClick={() => void run(true)}>{t.currencyKeep}</Button>
+            <Button variant="primary" onClick={() => void run(false)}>
+              {t.currencyConvert}
+            </Button>
+          </div>
+        </div>
+      )}
+      <Status msg={msg} />
+    </div>
   )
 }
 

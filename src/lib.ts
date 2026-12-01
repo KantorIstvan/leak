@@ -69,6 +69,21 @@ export function formatMoney(minor: number, currency: string, locale: string, com
     .join('')
 }
 
+// --- Goals ----------------------------------------------------------------
+
+/**
+ * A goal's change to `saved`, the difference counted toward this year's tally. A goal from before the tally existed
+ * starts it with what it already had: nothing says which year that was put aside in.
+ */
+export function setSaved(g: Pick<Goal, 'saved' | 'savedIn'>, saved: number, year = today().slice(0, 4)) {
+  const savedIn = { ...(g.savedIn ?? { [year]: g.saved }) }
+  savedIn[year] = (savedIn[year] ?? 0) + saved - g.saved
+  return { saved, savedIn }
+}
+
+/** What a goal grew by in `year`; a goal from before the tally existed counts all it has. */
+export const savedInYear = (g: Pick<Goal, 'saved' | 'savedIn'>, year: number) => (g.savedIn ? (g.savedIn[year] ?? 0) : g.saved)
+
 // --- Dates ----------------------------------------------------------------
 
 /** Local date as YYYY-MM-DD (toISOString would shift to UTC). */

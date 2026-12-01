@@ -1,7 +1,7 @@
 // What a year came to, in enough detail for the year story (pages/Story.tsx): every part is optional and its
 // scene is skipped when the data is not there. Pure functions, tested in story.test.ts.
 import type { Bucket, Category, Goal, Sub, Tx } from './db'
-import { byMonth, earned, fold, hitTarget, isSpending, monthScore, summarize, tagTotals, today } from './lib'
+import { byMonth, earned, fold, hitTarget, isSpending, monthScore, savedInYear, summarize, tagTotals, today } from './lib'
 
 export interface StoryMonth {
   income: number
@@ -181,7 +181,7 @@ export function yearStory(o: StoryInput): Story {
 
   const goals = o.goals?.length
     ? {
-        saved: o.goals.reduce((a, g) => a + g.saved, 0),
+        saved: o.goals.reduce((a, g) => a + savedInYear(g, o.year), 0),
         target: o.goals.reduce((a, g) => a + g.target, 0),
         reached: o.goals.filter((g) => g.target > 0 && g.saved >= g.target).length,
         count: o.goals.length,
@@ -227,13 +227,9 @@ export function yearStory(o: StoryInput): Story {
   }
 }
 
-/** Whether the story should be offered now: from 20 December for the running year, all January for the one before. */
+/** Whether the story should be offered now: all January, for the year just ended. */
 export function storyDue(now = today()): number | null {
-  const y = Number(now.slice(0, 4))
-  const md = now.slice(5)
-  if (md >= '12-20') return y
-  if (md <= '01-31') return y - 1
-  return null
+  return now.slice(5, 7) === '01' ? Number(now.slice(0, 4)) - 1 : null
 }
 
 /** Remembered per device: the latest year whose story was offered or opened. */

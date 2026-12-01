@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Category, Tx } from './db'
-import { avgMonthlyIncome, byMonth, currencySymbol, dueDates, EMPTY_QUERY, formatMoney, groupAmount, hexToHsv, hsvToHex, insights, isDay, reviewDue, cleanTag, tagTotals, monthScore, hitTarget, earned, investedOf, savingsIncome, parseAmount, tierOf, plan, ratiosFor, withRatioChange, queryTxs, shiftMonth, ssoReturn, suggestNote, summarize, tint, type TxQuery } from './lib'
+import { avgMonthlyIncome, byMonth, currencySymbol, dueDates, EMPTY_QUERY, formatMoney, groupAmount, hexToHsv, hsvToHex, insights, isDay, reviewDue, cleanTag, tagTotals, monthScore, hitTarget, earned, investedOf, savingsIncome, parseAmount, tierOf, plan, ratiosFor, withRatioChange, queryTxs, setSaved, shiftMonth, ssoReturn, suggestNote, summarize, tint, type TxQuery } from './lib'
 
 const tx = (p: Partial<Tx>): Tx => ({ id: '0', date: '2026-08-01', amount: 0, kind: 'expense', categoryId: '1', bucket: 'needs', note: '', ...p })
 
@@ -412,5 +412,13 @@ describe('subscription watch', () => {
     expect(reviewDue(null, '2026-10', true)).toBe(true)
     expect(reviewDue('2025-11', '2026-10', true)).toBe(false)
     expect(reviewDue('2025-10', '2026-10', false)).toBe(true)
+  })
+})
+
+describe('setSaved', () => {
+  it('counts the change toward the year, a goal from before the tally with all it had', () => {
+    expect(setSaved({ saved: 0 }, 500, '2026')).toEqual({ saved: 500, savedIn: { '2026': 500 } })
+    expect(setSaved({ saved: 300 }, 400, '2026')).toEqual({ saved: 400, savedIn: { '2026': 400 } })
+    expect(setSaved({ saved: 400, savedIn: { '2026': 400 } }, 350, '2027')).toEqual({ saved: 350, savedIn: { '2026': 400, '2027': -50 } })
   })
 })

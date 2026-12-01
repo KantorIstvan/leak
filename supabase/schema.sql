@@ -46,7 +46,8 @@ create table goals (
   user_id text not null default (auth.jwt() ->> 'sub'),
   name text not null, -- encrypted
   target text not null, -- encrypted
-  saved text not null -- encrypted
+  saved text not null, -- encrypted
+  saved_in text -- encrypted {"2026": 5000}: what saved grew by each year; null = made before this. Added in 0.18.0: alter table goals add column saved_in text;
 );
 
 create table subs (

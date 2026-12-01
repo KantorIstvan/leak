@@ -2,10 +2,10 @@
 // first and reaches the mirror only once the server accepted it, so the UI never shows unsaved data.
 import { createClient } from '@supabase/supabase-js'
 import Dexie from 'dexie'
-import { BUCKETS, db, DEFAULT_SETTINGS, emptyBackup, legacyBackup, mirrorBackup, rekey, type Backup, type Settings, type Sub, type Tx } from './db'
+import { BUCKETS, db, DEFAULT_SETTINGS, emptyBackup, exportBackup, legacyBackup, mirrorBackup, rebase, rekey, type Backup, type Settings, type Sub, type Tx } from './db'
 import { hasSealed, needsSealing, open as unseal, seal, setKeyStore, unlock } from './crypt'
-import { convert, rate } from './fx'
-import { dueDates, monthOf, today, withRatioChange } from './lib'
+import { convert, rate, rates } from './fx'
+import { dueDates, monthOf, shiftMonth, today, withRatioChange } from './lib'
 
 let token: () => Promise<string | null> = async () => null
 /** Hands over Clerk's session token getter: Supabase verifies the token and RLS scopes every query to its user. */
@@ -35,6 +35,7 @@ const COLS: Record<string, string> = {
   origAmount: 'orig_amount',
   origCurrency: 'orig_currency',
   limit: 'monthly_limit',
+  savedIn: 'saved_in',
 }
 const FIELDS = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [v, k]))
 
@@ -435,6 +436,19 @@ async function wipe() {
 export async function deleteAccountData() {
   leaving = true // a pull meanwhile (the window got focus) must not put this device's copy back
   await wipe()
+}
+
+/**
+ * Makes `to` the base currency (db.ts's rebase). Converting fetches every day's rate before anything is written, so a
+ * missing one changes nothing; `keep` leaves the numbers as they are, for amounts meant in `to` all along.
+ */
+export async function switchCurrency(to: string, keep: boolean) {
+  await pull() // the replace puts this device's copy on the server: it must not miss what another device added
+  const b = await exportBackup()
+  const first = b.txs.reduce((d, t) => (t.date < d ? t.date : d), today())
+  // From a month before the first entry: one made on a weekend gets the Friday before's rate.
+  const rateOn = keep ? null : await rates(b.settings[0].currency, to, `${shiftMonth(monthOf(first), -1)}-01`)
+  await replaceAll(rekey(rebase(b, to, rateOn)))
 }
 
 /** Deletes everything but the settings. */

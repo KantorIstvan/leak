@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, emptyBackup, rekey } from './db'
+import { DEFAULT_SETTINGS, emptyBackup, rebase, rekey, type Backup, type Tx } from './db'
 import { chargeId, diff, fromRow, inverse, toRow, type Op } from './cloud'
 
 // A backup as the pre-cloud app wrote it: numeric ids, no icon, no subs.
@@ -61,6 +61,57 @@ describe('rekey', () => {
     const b = rekey({ ...legacy, txs: [{ ...legacy.txs[0], color: 'red', createdAt: 5 }], goals: [{ id: 1, name: 'Car', target: 9, saved: 1, done: true }] })
     expect(Object.keys(b.txs[0]).sort()).toEqual(['amount', 'bucket', 'categoryId', 'createdAt', 'date', 'id', 'kind', 'note'])
     expect(Object.keys(b.goals[0]).sort()).toEqual(['id', 'name', 'saved', 'target'])
+  })
+})
+
+describe('rebase', () => {
+  const tx = (id: string, date: string, amount: number, orig?: Partial<Tx>): Tx => ({ id, date, amount, kind: 'expense', categoryId: '0', bucket: 'needs', note: '', ...orig })
+  const huf: Backup = {
+    ...emptyBackup(),
+    settings: [{ ...DEFAULT_SETTINGS, currency: 'HUF' }],
+    txs: [
+      tx('ft', '2026-11-02', 4990_00),
+      tx('eur', '2026-11-03', 3699_50, { origAmount: 10_00, origCurrency: 'EUR' }),
+      tx('usd', '2026-11-03', 1800_00, { origAmount: 5_00, origCurrency: 'USD' }),
+    ],
+    subs: [
+      { id: 'netflix', name: 'Netflix', amount: 4990_00, categoryId: '0', day: 5, lastMonth: '2026-11' },
+      { id: 'spotify', name: 'Spotify', amount: 11_99, currency: 'EUR', categoryId: '0', day: 9, lastMonth: '2026-11' },
+    ],
+    goals: [{ id: 'car', name: 'Car', target: 1_000_000_00, saved: 0, savedIn: { '2026': 50_00 } }],
+  }
+  huf.categories[0].limit = 50_000_00
+  const toEur = (day: string) => (day === '2026-11-02' ? 0.0025 : 0.0027)
+  const eur = rebase(huf, 'EUR', toEur)
+  const byId = (b: Backup) => new Map(b.txs.map((t) => [t.id, t]))
+
+  it('converts each entry at its day’s rate and keeps what it was paid in', () => {
+    const t = byId(eur)
+    expect(eur.settings[0].currency).toBe('EUR')
+    expect(t.get('ft')).toMatchObject({ amount: 12_48, origAmount: 4990_00, origCurrency: 'HUF' })
+    expect(t.get('usd')).toMatchObject({ amount: 4_86, origAmount: 5_00, origCurrency: 'USD' })
+    expect(eur.goals[0]).toMatchObject({ target: 2700_00, saved: 0, savedIn: { '2026': 14 } })
+    expect(eur.categories[0].limit).toBe(135_00)
+    expect(() => rekey(eur)).not.toThrow()
+  })
+  it('gives an entry paid in the new currency exactly what was paid', () => {
+    expect(byId(eur).get('eur')).toMatchObject({ amount: 10_00, origAmount: null, origCurrency: null })
+  })
+  it('bills subscriptions in the currency they were priced in', () => {
+    expect(eur.subs!.map((s) => s.currency)).toEqual(['HUF', null])
+  })
+  it('gives entries and subscriptions back exactly when switched back', () => {
+    const back = rebase(eur, 'HUF', (day) => 1 / toEur(day))
+    expect(byId(back).get('ft')).toMatchObject({ amount: 4990_00, origAmount: null, origCurrency: null })
+    expect(back.subs!.map((s) => s.currency)).toEqual([null, 'EUR'])
+  })
+  it('keeps the numbers when they were meant in the new currency, entries paid in it aside', () => {
+    const kept = rebase(huf, 'EUR', null)
+    expect(byId(kept).get('ft')).toEqual(huf.txs[0])
+    expect(byId(kept).get('usd')).toEqual(huf.txs[2])
+    expect(byId(kept).get('eur')).toMatchObject({ amount: 10_00, origAmount: null, origCurrency: null })
+    expect(kept.goals).toEqual(huf.goals)
+    expect(kept.subs!.map((s) => s.currency)).toEqual([undefined, null])
   })
 })
 

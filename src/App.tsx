@@ -325,18 +325,18 @@ function Main({ clerkDown = false }: { clerkDown?: boolean }) {
   const [collapsed, toggleSidebar] = useCollapsed()
   const [palette, setPalette] = useState(false)
   const [more, setMore] = useState(false)
-  // The year story: the year open as a full-screen overlay, and the year-end offer as a modal (from 20 December, through January).
+  // The year story: the year open as a full-screen overlay, and the year-end offer as a modal (all January, for the year just ended).
   const [story, setStory] = useState<number | null>(null)
   const [offer, setOffer] = useState(dueOffer)
-  // A desktop app stays open for days: look again whenever the window comes back, so 20 December is not missed. Not
+  // A desktop app stays open for days: look again whenever the window comes back, so 1 January is not missed. Not
   // over another dialog (a half-filled entry): the offer waits for the next time the window comes back.
   useEffect(() => {
     const check = () => setOffer((o) => o ?? (document.querySelector('dialog[open]') ? null : dueOffer()))
     addEventListener('focus', check)
     return () => removeEventListener('focus', check)
   }, [])
-  // Opening the story of the year that is due counts as seeing it, so the offer does not come back for it. Before
-  // 20 December the running year's story is still unfinished: opening it then leaves the year-end offer to come.
+  // Opening the story of the year that is due counts as seeing it, so the offer does not come back for it. The
+  // running year's story is still unfinished: opening it leaves the offer in January to come.
   const openStory = (y: number) => {
     if (y === storyDue()) {
       markStorySeen(y)

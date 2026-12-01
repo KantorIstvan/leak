@@ -50,6 +50,27 @@ export function rate(from: string, to: string, day = today()): Promise<Quote> {
   return hit
 }
 
+type Series = { date: string; quote: string; rate: number }[]
+
+/** Daily euro quotes -> the `from` -> `to` rate of a day: the one last published by then, before them all the first. */
+export function lookup(series: Series, from: string, to: string) {
+  const days = new Map<string, Series>()
+  for (const q of series) days.set(q.date, [...(days.get(q.date) ?? []), q])
+  const known = [...days.keys()].sort().flatMap((d) => {
+    const q = cross(days.get(d)!, from, to)
+    return q ? [[d, q.rate] as const] : []
+  })
+  if (!known.length) throw new Error(`No exchange rate for ${from}/${to}`)
+  return (day: string) => (known.findLast(([d]) => d <= day) ?? known[0])[1]
+}
+
+/** The `from` -> `to` rates of every day from `since` to today, in one request (see lookup). */
+export async function rates(from: string, to: string, since: string) {
+  const res = await fetch(`${API}?from=${since}&quotes=${[from, to].filter((c) => c !== 'EUR').join(',')}`)
+  if (!res.ok) throw new Error(`No exchange rate for ${from}/${to}`)
+  return lookup(await res.json(), from, to)
+}
+
 /** "366,73", "0.0027268" -> the number; null unless positive. */
 export function parseRate(s: string) {
   const v = s.replace(/[\s ]/g, '').replace(',', '.')

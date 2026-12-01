@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { CommandId } from './keys'
-import { isDay } from './lib'
+import { isDay, today } from './lib'
 
 export type Bucket = 'needs' | 'wants' | 'investments'
 export type Kind = 'income' | 'expense'
@@ -42,6 +42,7 @@ export interface Goal {
   name: string
   target: number // minor units
   saved: number // minor units
+  savedIn?: Record<string, number> | null // what `saved` grew by each year {'2026': 5000}, for the year story; missing/null = goals made before this existed
 }
 
 export interface Sub {
@@ -202,7 +203,7 @@ const FIELDS: Record<'categories' | 'txs' | 'goals' | 'subs' | 'settings', Recor
     tags: nullable((v) => Array.isArray(v) && v.every(text)),
     createdAt: absent(Number.isFinite),
   },
-  goals: { name: text, target: money, saved: money },
+  goals: { name: text, target: money, saved: money, savedIn: nullable((v) => typeof v === 'object' && Object.values(v as object).every(Number.isSafeInteger)) },
   subs: {
     name: text,
     amount: money,
@@ -260,6 +261,37 @@ export function rekey(raw: unknown): Backup {
     goals: rows(b.goals, 'goals').map((g) => ({ ...g, id: crypto.randomUUID() })) as Goal[],
     subs: subs.map(relink) as Sub[],
     settings: [{ ...(rows(b.settings, 'settings')[0] ?? DEFAULT_SETTINGS), id: 'app' } as Settings],
+  }
+}
+
+/**
+ * The backup with `to` as its base currency. With `rateOn` (the old -> new rate of a day) every amount is converted: an
+ * entry at its day's rate, remembering the old amount so switching back gives it exactly; a subscription keeps its
+ * price, billed in the old currency; goals and limits at today's rate. Without it the numbers stay, for amounts meant
+ * in `to` all along. Either way an entry paid in `to` gets exactly what was paid.
+ */
+export function rebase(b: Backup, to: string, rateOn: ((day: string) => number) | null): Backup {
+  const s = b.settings[0] ?? DEFAULT_SETTINGS
+  const now = rateOn?.(today()) ?? 1
+  const at = (minor: number, rate: number) => Math.round(minor * rate) || Math.sign(minor) // nothing rounds away to 0
+  return {
+    ...b,
+    settings: [{ ...s, currency: to }],
+    txs: b.txs.map((t) =>
+      t.origCurrency === to && t.origAmount
+        ? { ...t, amount: t.origAmount, origAmount: null, origCurrency: null }
+        : rateOn
+          ? { ...t, amount: at(t.amount, rateOn(t.date)), ...(!t.origCurrency && { origAmount: t.amount, origCurrency: s.currency }) }
+          : t,
+    ),
+    subs: b.subs?.map((x) => ({ ...x, currency: x.currency === to ? null : rateOn ? (x.currency ?? s.currency) : x.currency })),
+    goals: b.goals.map((g) => ({
+      ...g,
+      target: at(g.target, now),
+      saved: at(g.saved, now),
+      savedIn: g.savedIn && Object.fromEntries(Object.entries(g.savedIn).map(([y, v]) => [y, at(v, now)])),
+    })),
+    categories: b.categories.map((c) => (c.limit ? { ...c, limit: at(c.limit, now) } : c)),
   }
 }
 

@@ -151,7 +151,7 @@ const en = {
       lead: 'Saving for a bike or a holiday? Make it a goal.',
       body: [
         'On Goals, click New goal. Type what it is, what it costs and how much you already have. Leak works out about how many months are left, from what you kept each month this year.',
-        'When you put more aside, open the goal and raise Saved so far. Leak never moves money: it only keeps count.',
+        'When you put more aside, click Add money under the goal and type what you added. Leak never moves money: it only keeps count.',
       ],
       go: 'goals',
     },
@@ -161,7 +161,7 @@ const en = {
       lead: 'The Year page puts the twelve months side by side.',
       body: [
         'Green bars are income, red bars are expenses. Below them: every month in a table with averages and totals, and what you spent per category. Click a month to open it.',
-        'From 20 December Leak also offers the year’s story: a full-screen walk through your year in numbers. It stays on the Year page, so you can open it whenever you like.',
+        'On 1 January Leak also offers the year’s story: a full-screen walk through your year in numbers. It stays on the Year page, so you can open it whenever you like.',
       ],
       go: 'year',
     },
@@ -250,10 +250,10 @@ const en = {
     { topic: 'tools', q: 'What happens when I cancel a subscription?', a: 'Leak stops adding it from then on. The entries it already added stay, because you really paid them.' },
     { topic: 'tools', q: 'Why does Leak ask if I still use a subscription?', a: 'After a year of payments, it asks once. Click “Still using it” to keep it, or cancel it right there. Forgotten subscriptions are one of the most common leaks.' },
     { topic: 'tools', q: 'How does a goal know how long I need?', a: 'It takes what is still missing and divides it by your average monthly profit this year (income minus expenses). If you have not kept anything this year yet, it shows no estimate.' },
-    { topic: 'tools', q: 'Does a goal move money for me?', a: 'No. Leak only keeps count. When you put money aside, open the goal and raise Saved so far.' },
+    { topic: 'tools', q: 'Does a goal move money for me?', a: 'No. Leak only keeps count. When you put money aside, click Add money under the goal.' },
     { topic: 'tools', q: 'What is a category limit?', a: 'A monthly cap you set for one category, like 200 for Dining out. The Month page shows how much of each limit is left and warns you when one is gone over. Set it by clicking the category on the Categories page.' },
     { topic: 'tools', q: 'What happens when I delete a category?', a: 'Its entries and subscriptions are kept and move to Uncategorized. Give them a new category with Select › Edit on the Month page.' },
-    { topic: 'tools', q: 'What is the year’s story?', a: 'A full-screen walk through your year: what came in, what you kept, your best month, your top category, your habits. Leak offers it from 20 December through January, and you can open any year’s story from the Year page.' },
+    { topic: 'tools', q: 'What is the year’s story?', a: 'A full-screen walk through your year: what came in, what you kept, your best month, your top category, your habits. Leak offers it in January, once the year is over, and you can open any year’s story from the Year page.' },
 
     // Your data
     { topic: 'data', q: 'Where is my data kept?', a: 'In your account, on a server, so it survives a lost or broken computer. Each device also keeps a copy of the last sync, so you can look at it without internet.' },
@@ -273,7 +273,7 @@ const en = {
     { topic: 'app', q: 'Windows says it protected my PC. What now?', a: 'On the “Windows protected your PC” screen, click More info, then Run anyway. This happens only the first time, because Leak is not code-signed yet.' },
     { topic: 'app', q: 'How do I update Leak?', a: 'Leak checks on launch and offers a new version when there is one. Click Install: it restarts, and your data stays as it is. You can also check by hand in Settings › Updates.' },
     { topic: 'app', q: 'How do I switch to Hungarian, or to dark mode?', a: 'Settings › General: Language and Appearance. Appearance “System” follows your computer’s light or dark setting. Shift+D steps through the three from anywhere.' },
-    { topic: 'app', q: 'Does changing my currency convert my amounts?', a: 'No. The currency only changes the sign shown next to the numbers. Pick it once, at the start. For payments in other currencies, pick the currency in the entry form instead.' },
+    { topic: 'app', q: 'Does changing my currency convert my amounts?', a: 'If you want it to: Leak asks when you change it in Settings › General. Convert turns every amount into the new currency, each entry at the rate of its day, goals and limits at today’s. The old amount stays under each entry, so switching back gives it exactly. Keep the numbers only changes the sign next to them, for when you picked the wrong currency at the start.\n\nFor a single payment in another currency, pick the currency in the entry form instead.' },
     { topic: 'app', q: 'What is colour-blind mode?', a: 'A set of colours that stay apart for red-green and blue-yellow colour blindness, and for seeing no colour at all. Expenses also get stripes, so they never depend on colour alone. Turn it on in Settings › Colours.' },
     { topic: 'app', q: 'Can I change the keyboard shortcuts?', a: 'Yes. Settings › Keyboard shortcuts. Click Customise next to a command and press the keys you want. Your shortcuts follow your account to every device.' },
     { topic: 'app', q: 'Can I make the sidebar smaller?', a: 'Click Collapse sidebar at its bottom, or press Ctrl+B (⌘B on a Mac). It shrinks to icons; hover an icon to see its name.' },
@@ -417,7 +417,7 @@ const hu: HelpDict = {
       lead: 'Biciklire vagy nyaralásra gyűjtesz? Legyen belőle cél.',
       body: [
         'A Célok oldalon kattints az Új célra. Írd be, mi az, mennyibe kerül, és mennyi van már meg rá. A Leak kiszámolja, nagyjából hány hónap van még hátra, abból, amennyi idén havonta megmaradt.',
-        'Ha újabb pénzt teszel félre, nyisd meg a célt, és növeld az Eddig félretéve értéket. A Leak sosem mozgat pénzt, csak számon tartja.',
+        'Ha újabb pénzt teszel félre, kattints a cél alatt a Pénz hozzáadása gombra, és írd be, mennyit tettél hozzá. A Leak sosem mozgat pénzt, csak számon tartja.',
       ],
       go: 'goals',
     },
@@ -427,7 +427,7 @@ const hu: HelpDict = {
       lead: 'Az Év oldal egymás mellé teszi a tizenkét hónapot.',
       body: [
         'A zöld oszlopok a bevételek, a pirosak a kiadások. Alattuk: minden hónap egy táblázatban, átlagokkal és összegekkel, és hogy mire mennyit költöttél kategóriánként. Kattints egy hónapra, és megnyílik.',
-        'December 20-tól a Leak felajánlja az év történetét is: egy teljes képernyős sétát az éveden, számokban. Az Év oldalon marad, így bármikor megnyithatod.',
+        'Január 1-jén a Leak felajánlja az év történetét is: egy teljes képernyős sétát az éveden, számokban. Az Év oldalon marad, így bármikor megnyithatod.',
       ],
       go: 'year',
     },
@@ -515,7 +515,7 @@ const hu: HelpDict = {
     { topic: 'tools', q: 'Mozgat helyettem pénzt egy cél?', a: 'Nem. A Leak csak számon tartja. Ha félreteszel, nyisd meg a célt, és növeld az Eddig félretett összeget.' },
     { topic: 'tools', q: 'Mi az a havi limit?', a: 'Egy havi felső határ egy kategóriára, például 20 000 az étteremre. A Hónap oldal mutatja, mennyi maradt az egyes limitekből, és szól, ha egyet túlléptél. Úgy állítod be, hogy a Kategóriák oldalon rákattintasz a kategóriára.' },
     { topic: 'tools', q: 'Mi történik, ha törlök egy kategóriát?', a: 'A tételei és előfizetései megmaradnak, és a Kategória nélkül csoportba kerülnek. A Hónap oldalon a Kijelölés › Szerkesztés segítségével adhatsz nekik új kategóriát.' },
-    { topic: 'tools', q: 'Mi az év története?', a: 'Egy teljes képernyős séta az éveden: mi jött be, mi maradt meg, melyik volt a legjobb hónapod, mire költöttél a legtöbbet, milyenek a szokásaid. A Leak december 20-tól január végéig ajánlja fel, és bármelyik év történetét megnyithatod az Év oldalról.' },
+    { topic: 'tools', q: 'Mi az év története?', a: 'Egy teljes képernyős séta az éveden: mi jött be, mi maradt meg, melyik volt a legjobb hónapod, mire költöttél a legtöbbet, milyenek a szokásaid. A Leak januárban ajánlja fel, amikor az év már lezárult, és bármelyik év történetét megnyithatod az Év oldalról.' },
 
     { topic: 'data', q: 'Hol vannak az adataim?', a: 'A fiókodban, egy szerveren, így túlélik, ha elveszik vagy elromlik a géped. Minden eszköz megőrzi az utolsó szinkron másolatát is, így internet nélkül is belenézhetsz.' },
     { topic: 'data', q: 'Elolvashatja más az adataimat?', a: 'A nevek, leírások, címkék és összegek már a te eszközödön titkosítva lesznek, mielőtt elküldenénk őket. A kulcs a bejelentkezési fiókodnál marad, nem az adatbázisban, így az adatbázis önmagában nem tudja elolvasni őket.' },
@@ -533,7 +533,7 @@ const hu: HelpDict = {
     { topic: 'app', q: 'A Windows szerint megvédte a gépemet. Most mi legyen?', a: '„A Windows megvédte a számítógépét” képernyőn kattints a További információ, majd a Futtatás mindenképp gombra. Ez csak az első alkalommal történik meg, mert a Leak még nincs aláírva.' },
     { topic: 'app', q: 'Hogyan frissítem a Leaket?', a: 'A Leak indításkor ellenőrzi, és felajánlja az új verziót, ha van. Kattints a Telepítésre: újraindul, az adataid pedig megmaradnak. Kézzel is ellenőrizheted a Beállítások › Frissítések résznél.' },
     { topic: 'app', q: 'Hogyan váltok angolra vagy sötét módra?', a: 'Beállítások › Általános: Nyelv és Megjelenés. A „Rendszer” megjelenés követi a géped világos vagy sötét beállítását. A Shift+D bárhonnan végiglépteti a hármat.' },
-    { topic: 'app', q: 'Átváltja az összegeimet, ha megváltoztatom a pénznemet?', a: 'Nem. A pénznem csak a számok mellett megjelenő jelet változtatja meg. Egyszer, az elején válaszd ki. Más pénznemben történt fizetéseknél inkább az űrlapon válaszd ki a pénznemet.' },
+    { topic: 'app', q: 'Átváltja az összegeimet, ha megváltoztatom a pénznemet?', a: 'Ha szeretnéd: amikor a Beállítások › Általános résznél átállítod, a Leak megkérdezi. Az Átváltás minden összeget átszámol az új pénznemre, a tételeket a saját napjuk árfolyamán, a célokat és a kereteket a mai árfolyamon. A régi összeg minden tétel alatt megmarad, így ha visszaváltasz, pontosan azt kapod vissza. A Számok megtartása csak a számok melletti jelet cseréli, arra az esetre, ha az elején rossz pénznemet választottál.\n\nEgy-egy más pénznemben történt fizetésnél inkább az űrlapon válaszd ki a pénznemet.' },
     { topic: 'app', q: 'Mi az a színtévesztő mód?', a: 'Olyan színek, amelyek vörös-zöld és kék-sárga színtévesztéssel, sőt színek nélküli látással is megkülönböztethetők. A kiadások csíkozást is kapnak, így sosem csak a színen múlnak. A Beállítások › Színek résznél kapcsolhatod be.' },
     { topic: 'app', q: 'Megváltoztathatom a billentyűparancsokat?', a: 'Igen. Beállítások › Billentyűparancsok. Kattints egy parancs mellett a Testreszabásra, és nyomd meg a kívánt billentyűket. A parancsaid a fiókoddal minden eszközre veled jönnek.' },
     { topic: 'app', q: 'Kisebbre vehetem az oldalsávot?', a: 'Kattints az alján az Oldalsáv összecsukására, vagy nyomd meg a Ctrl+B-t (Macen ⌘B). Ikonokra zsugorodik; vidd az egeret egy ikonra, és látod a nevét.' },

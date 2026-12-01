@@ -25,7 +25,7 @@ describe('yearStory', () => {
     tx('2026-03-11', 70, 'expense', 'travel', 'Hotel', 'wants', { tags: ['trip'], origAmount: 20, origCurrency: 'EUR' }),
     tx('2026-03-12', 5, 'expense', 'food', 'Netflix', 'wants'),
   ]
-  const story = yearStory({ txs, cats: [], year: 2026, ratiosAt, now: '2026-03-31', subs: [{ id: 's', name: 'netflix', amount: 5, categoryId: 'food', day: 12, lastMonth: '2026-03' }], goals: [{ id: 'g', name: 'Bike', target: 100, saved: 100 }, { id: 'h', name: 'Trip', target: 300, saved: 50 }] })
+  const story = yearStory({ txs, cats: [], year: 2026, ratiosAt, now: '2026-03-31', subs: [{ id: 's', name: 'netflix', amount: 5, categoryId: 'food', day: 12, lastMonth: '2026-03' }], goals: [{ id: 'g', name: 'Bike', target: 100, saved: 100 }, { id: 'h', name: 'Trip', target: 300, saved: 50, savedIn: { '2025': 30, '2026': 20 } }] })
 
   it('sums the year', () => {
     expect(story.income).toBe(2000)
@@ -62,7 +62,7 @@ describe('yearStory', () => {
     expect(story.subs).toEqual({ count: 1, yearly: 5, priciest: { name: 'netflix', yearly: 5 } })
     expect(story.abroad).toEqual({ count: 1, amount: 70, currencies: ['EUR'] })
     expect(story.tags).toEqual([{ tag: 'trip', amount: 70, count: 1 }])
-    expect(story.goals).toEqual({ saved: 150, target: 400, reached: 1, count: 2 })
+    expect(story.goals).toEqual({ saved: 120, target: 400, reached: 1, count: 2 })
     expect(story.vsLast).toBeUndefined()
   })
   it('compares with the year before when it has anything', () => {
@@ -80,9 +80,9 @@ describe('yearStory', () => {
 })
 
 describe('storyDue', () => {
-  it('offers the running year from 20 December and the last one through January', () => {
-    expect(storyDue('2026-12-19')).toBeNull()
-    expect(storyDue('2026-12-20')).toBe(2026)
+  it('offers the year just ended through January', () => {
+    expect(storyDue('2026-12-31')).toBeNull()
+    expect(storyDue('2027-01-01')).toBe(2026)
     expect(storyDue('2027-01-31')).toBe(2026)
     expect(storyDue('2027-02-01')).toBeNull()
   })

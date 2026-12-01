@@ -15,7 +15,7 @@ const months: Variants = { shown: { transition: { delayChildren: 0.3, staggerChi
 const month: Variants = { hidden: { scaleY: 0 }, shown: { scaleY: 1, transition: SPRING } }
 
 /**
- * The year-end offer of the year story (from 20 December, through January): a modal with the year set like the
+ * The year-end offer of the year story (all January, for the year just ended): a modal with the year set like the
  * story's cover. Escape, the backdrop, the close button and Later all count as "later"; the story stays on the
  * Year page either way, so it is offered once per year and device.
  */

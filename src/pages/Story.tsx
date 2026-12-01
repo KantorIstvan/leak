@@ -11,8 +11,8 @@ import { motion, useInView, useMotionTemplate, useMotionValue, useMotionValueEve
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowLeft, Hash, X } from '@phosphor-icons/react'
-import { db, type Category } from '../db'
-import { ratiosFor, savingsIncome } from '../lib'
+import { db, type Category, type Goal } from '../db'
+import { ratiosFor, savedInYear, savingsIncome } from '../lib'
 import { markStorySeen, yearStory, type Story } from '../story'
 import { squarify } from '../charts'
 import { ICONS } from '../icons'
@@ -228,7 +228,7 @@ function MonthBars({ p, i, income, spent, max, label, mark }: { p: P; i: number;
   const sy = useTransform(k, [0, 1], [0, 1])
   return (
     <div className="flex min-w-0 flex-col items-center gap-2">
-      <div className="flex h-full w-full items-end justify-center gap-[3px]">
+      <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-[3px]">
         <motion.div className="w-full max-w-5 origin-bottom bg-income" style={{ height: `${(income / max) * 100}%`, scaleY: sy }} />
         <motion.div className="w-full max-w-5 origin-bottom bg-expense" style={{ height: `${(spent / max) * 100}%`, scaleY: sy }} />
       </div>
@@ -602,7 +602,7 @@ function Tags({ p, s }: { p: P; s: Story }) {
   )
 }
 
-function Goals({ p, s, goals }: { p: P; s: Story; goals: { id: string; name: string; target: number; saved: number }[] }) {
+function Goals({ p, s, goals, year }: { p: P; s: Story; goals: Goal[]; year: number }) {
   const { t, money } = useApp()
   const g = s.goals!
   return (
@@ -610,26 +610,30 @@ function Goals({ p, s, goals }: { p: P; s: Story; goals: { id: string; name: str
       <Reveal p={p} from={0} to={0.15}>
         <h2 className={h2}>{t.story.goalsTitle}</h2>
         <p className={sub}>
-          {t.story.goalsSub(money(g.saved), money(g.target))} {t.story.goalsReached(g.reached, g.count)}
+          {t.story.goalsSub(money(g.saved))} {t.story.goalsReached(g.reached, g.count)}
         </p>
       </Reveal>
       <motion.ul className="mt-8 grid gap-4" style={{ '--k': p } as CSSProperties}>
-        {goals.slice(0, 5).map((x, i) => (
-          <li key={x.id} className="num">
-            <div className="flex justify-between text-sm">
-              <span className="truncate">{x.name}</span>
-              <span className="pl-4 opacity-70">
-                {money(x.saved)} / {money(x.target)}
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 w-full bg-current/15">
-              <div
-                className={`h-full origin-left ${x.target > 0 && x.saved >= x.target ? 'bg-income' : 'bg-current'}`}
-                style={{ width: `${x.target ? Math.min(100, (x.saved / x.target) * 100) : 0}%`, scale: `clamp(0, calc((var(--k) - ${0.25 + i * 0.08}) * 3), 1) 1` }}
-              />
-            </div>
-          </li>
-        ))}
+        {goals.slice(0, 5).map((x, i) => {
+          const y = savedInYear(x, year)
+          return (
+            <li key={x.id} className="num">
+              <div className="flex justify-between text-sm">
+                <span className="truncate">{x.name}</span>
+                <span className="shrink-0 pl-4">
+                  {y > 0 && '+'}
+                  {money(y)} <span className="opacity-70">· {money(x.saved)} / {money(x.target)}</span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 w-full bg-current/15">
+                <div
+                  className={`h-full origin-left ${x.target > 0 && x.saved >= x.target ? 'bg-income' : 'bg-current'}`}
+                  style={{ width: `${x.target ? Math.min(100, (x.saved / x.target) * 100) : 0}%`, scale: `clamp(0, calc((var(--k) - ${0.25 + i * 0.08}) * 3), 1) 1` }}
+                />
+              </div>
+            </li>
+          )
+        })}
       </motion.ul>
     </div>
   )
@@ -670,36 +674,77 @@ function Versus({ p, s }: { p: P; s: Story }) {
   )
 }
 
+interface Cell {
+  label: string
+  value: string
+  detail?: string
+  tone?: string
+}
+
+/** The whole year on one last screen: the months again, and what each scene told in one cell. */
 function Close({ p, s, onClose }: { p: P; s: Story; onClose: () => void }) {
-  const { t, money } = useApp()
+  const { t, money, cat } = useApp()
   const f = useFormats()
-  const cells: [string, string][] = [
-    [t.story.earned, money(s.income)],
-    [t.story.vsKept, money(s.kept)],
-    [t.story.entries, f.int.format(s.txCount)],
-    ...(s.best !== undefined ? ([[t.recapBest, f.month(s.best)]] as [string, string][]) : []),
-  ]
+  const bars = useTransform(p, [0.05, 0.45], [0, 1]) // the months rise sooner than in their own scene
+  const max = Math.max(1, ...s.months.flatMap((m) => [m.income, m.spent]))
+  const points = (i: number) => {
+    const m = s.months[i]
+    return t.recapPoints(m.score ?? 0, f.pct.format(m.income ? (m.income - m.spent) / m.income : 0))
+  }
+  const v = s.vsLast
+  const cells = (
+    [
+      { label: t.story.earned, value: money(s.income) },
+      { label: t.story.vsSpent, value: money(s.spent) },
+      { label: t.story.vsKept, value: money(s.kept), detail: s.income > 0 ? t.story.keptShare(f.pct.format(s.keptShare)) : undefined, tone: s.kept < 0 ? 'text-expense' : undefined },
+      s.invested > 0 && { label: t.bucket.investments, value: money(s.invested), detail: s.counted ? t.story.sumHit(s.hit, s.counted) : undefined },
+      s.best !== undefined && { label: t.recapBest, value: f.month(s.best), detail: points(s.best) },
+      s.hardest !== undefined && { label: t.story.hardestTitle, value: f.month(s.hardest), detail: points(s.hardest) },
+      !!s.top && { label: t.recapTop, value: cat.get(s.top.id)?.name ?? '?', detail: `${money(s.top.amount)} · ${f.pct.format(s.top.share)}` },
+      s.topWeekday !== undefined && { label: t.story.sumWeekday, value: f.weekday(s.topWeekday) },
+      { label: t.story.entries, value: f.int.format(s.txCount), detail: s.activeDays ? t.story.sumActive(s.activeDays) : undefined },
+      !!s.costliestDay && { label: t.story.sumCostliest, value: f.day(s.costliestDay.date), detail: money(s.costliestDay.amount) },
+      !!s.streak && { label: t.story.sumStreak, value: t.story.sumDays(s.streak.days) },
+      !!s.regular && { label: t.recapRegular, value: s.regular.note, detail: t.recapTimes(s.regular.count, money(s.regular.amount)) },
+      !!s.subs && { label: t.story.subsTitle, value: money(s.subs.yearly) },
+      !!s.abroad && { label: t.story.abroadTitle, value: money(s.abroad.amount), detail: s.abroad.currencies.join(', ') },
+      s.tags.length > 0 && { label: t.recapTag, value: `#${s.tags[0].tag}`, detail: money(s.tags[0].amount) },
+      !!s.goals && { label: t.story.goalsTitle, value: `${s.goals.saved > 0 ? '+' : ''}${money(s.goals.saved)}`, detail: t.story.goalsReached(s.goals.reached, s.goals.count) },
+      !!v &&
+        v.prevSpent > 0 && {
+          label: t.recapVsLast(s.year - 1),
+          value: f.change.format(v.spent / v.prevSpent - 1),
+          detail: `${s.year - 1}: ${money(v.prevSpent)}`,
+          tone: v.spent > v.prevSpent ? 'text-expense' : v.spent < v.prevSpent ? 'text-income' : undefined,
+        },
+    ] as (Cell | false)[]
+  ).filter((c): c is Cell => !!c)
+
+  // Scrolls on its own when the screen is too short for all of it (a phone): the scene's stage never grows.
   return (
-    <div className="grid items-center gap-10 md:grid-cols-2">
-      <div>
-        <Reveal p={p} from={0} to={0.2}>
+    <div className="-mx-2 min-h-0 overflow-y-auto px-2">
+      <Reveal p={p} from={0} to={0.15} className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <div>
           <h2 className={h2}>{t.story.closeTitle(s.year)}</h2>
-          <p className={sub}>{t.story.closeSub}</p>
-        </Reveal>
-        <Reveal p={p} from={0.3} to={0.45} className="mt-8">
-          <Button onClick={onClose}>
-            <ArrowLeft size={16} />
-            {t.story.back}
-          </Button>
-        </Reveal>
+          <p className="mt-2 text-base opacity-80 md:text-lg">{t.story.closeSub}</p>
+        </div>
+        <Button onClick={onClose}>
+          <ArrowLeft size={16} />
+          {t.story.back}
+        </Button>
+      </Reveal>
+      <div className="mt-6 grid h-24 grid-cols-12 gap-1 md:mt-8 md:gap-3">
+        {s.months.map((m, i) => (
+          <MonthBars key={i} p={bars} i={i} income={m.income} spent={m.spent} max={max} label={f.monthShort(i)} mark={i === s.best ? '★' : i === s.hardest ? '▽' : undefined} />
+        ))}
       </div>
-      <Reveal p={p} from={0.15} to={0.4} className="border-t-2 border-current pt-4">
-        <p className="font-display text-5xl tracking-[-0.03em]">{s.year}</p>
-        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5">
-          {cells.map(([a, b]) => (
-            <div key={a} className="min-w-0">
-              <dt className={kicker}>{a}</dt>
-              <dd className="num mt-1 truncate font-display text-2xl tracking-[-0.02em]">{b}</dd>
+      <Reveal p={p} from={0.2} to={0.4} y={16} className="mt-4 border-t-2 border-current pt-5 md:mt-6">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4 md:gap-y-5">
+          {cells.map((c) => (
+            <div key={c.label} className="min-w-0">
+              <dt className={kicker}>{c.label}</dt>
+              <dd className={`num mt-1 truncate font-display text-xl tracking-[-0.02em] md:text-2xl ${c.tone ?? ''}`}>{c.value}</dd>
+              {c.detail && <dd className="num mt-0.5 text-xs opacity-70">{c.detail}</dd>}
             </div>
           ))}
         </dl>
@@ -756,12 +801,12 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
       !!s.subs && { id: 'subs', ground: 'paper', render: (p) => <Subs p={p} s={s} /> },
       !!s.abroad && { id: 'abroad', ground: 'ink', render: (p) => <Abroad p={p} s={s} /> },
       s.tags.length > 0 && { id: 'tags', ground: 'paper', render: (p) => <Tags p={p} s={s} /> },
-      !!s.goals && { id: 'goals', ground: 'paper', render: (p) => <Goals p={p} s={s} goals={goals ?? []} /> },
+      !!s.goals && { id: 'goals', ground: 'paper', render: (p) => <Goals p={p} s={s} goals={goals ?? []} year={year} /> },
       !!s.vsLast && { id: 'versus', ground: 'ink', render: (p) => <Versus p={p} s={s} /> },
       { id: 'close', ground: 'paper', render: (p) => <Close p={p} s={s} onClose={onClose} /> },
     ]
     return list.filter((x): x is SceneDef => !!x)
-  }, [story, phone, cat, goals, onClose])
+  }, [story, phone, cat, goals, year, onClose])
 
   // Which scene the viewport is in, for the segmented bar and stepping.
   useEffect(() => {
