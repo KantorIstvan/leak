@@ -325,12 +325,12 @@ export function ScoreHead({ score }: { score: number }) {
 }
 
 // The tiers on the scale, 40, 40 and 20 points wide; bar and labels share one grid so each label sits under its band.
-const TIERS = [
+export const TIERS = [
   { tier: 'vulnerable', from: 0, to: 39, bg: 'bg-expense' },
   { tier: 'coping', from: 40, to: 79, bg: 'bg-wants' },
   { tier: 'healthy', from: 80, to: 100, bg: 'bg-income' },
 ] as const satisfies readonly { tier: Tier; from: number; to: number; bg: string }[]
-const TIER_COLS = 'grid grid-cols-[40fr_40fr_20fr]'
+export const TIER_COLS = 'grid grid-cols-[40fr_40fr_20fr]'
 
 /**
  * Where a score falls: the three tiers as a thin bar in the data colours (so colour-blind mode and picked colours

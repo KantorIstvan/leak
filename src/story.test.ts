@@ -40,6 +40,13 @@ describe('yearStory', () => {
     expect(story.hardest).toBe(1)
     expect(story.months[2]).toEqual({ income: 0, spent: 85, score: null })
   })
+  it('scores the year as its finished months’ average, leaving the running month out', () => {
+    expect(story.months.map((m) => m.score).slice(0, 2)).toEqual([100, 56])
+    expect(story.score).toBe(78)
+    const early = yearStory({ txs, cats: [], year: 2026, ratiosAt, now: '2026-02-15' })
+    expect(early.months[1].score).toBeNull()
+    expect([early.score, early.best, early.hardest]).toEqual([100, 0, undefined])
+  })
   it('ranks spending categories with counts and the top one’s busiest month', () => {
     expect(story.categories[0]).toEqual({ id: 'rent', amount: 1400, share: 1400 / 1505, count: 2 })
     expect(story.top).toMatchObject({ id: 'rent', month: 1 })
@@ -72,6 +79,7 @@ describe('yearStory', () => {
   it('handles an empty year', () => {
     const s = yearStory({ txs: [], cats: [], year: 2026, ratiosAt })
     expect(s.best).toBeUndefined()
+    expect(s.score).toBeUndefined()
     expect(s.top).toBeUndefined()
     expect(s.streak).toBeUndefined()
     expect(s.topWeekday).toBeUndefined()

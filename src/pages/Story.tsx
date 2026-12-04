@@ -7,16 +7,17 @@
  *
  * Motion+ has ready parts for several of these (AnimateNumber, split text); as with Badge.tsx, these are our own.
  */
-import { motion, useInView, useMotionTemplate, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { motion, useInView, useMotionTemplate, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowLeft, Hash, X } from '@phosphor-icons/react'
 import { db, type Category, type Goal } from '../db'
-import { ratiosFor, savedInYear, savingsIncome } from '../lib'
+import { ratiosFor, savedInYear, savingsIncome, tierOf, type Tier } from '../lib'
 import { markStorySeen, yearStory, type Story } from '../story'
 import { squarify } from '../charts'
 import { ICONS } from '../icons'
-import { Button, useApp, usePhone } from '../ui'
+import { Button, TIER_TEXT, useApp, usePhone } from '../ui'
+import { TIER_COLS, TIERS } from './Month'
 
 // --- Progress helpers -----------------------------------------------------
 
@@ -49,11 +50,14 @@ function Reveal({ p, from = 0, to = 0.3, y = 28, className = '', children, style
   )
 }
 
+/** Ease out: the last digits settle slowly, as a counter should. */
+const easeOut = (x: number) => 1 - Math.pow(1 - x, 3)
+
 /** A figure counting up from zero over a slice of the progress, formatted on every frame. */
 function Count({ p, from = 0.05, to = 0.5, value, format, step = 100, className = '' }: { p: P; from?: number; to?: number; value: number; format: (n: number) => string; step?: number; className?: string }) {
   const k = useWindow(p, from, to)
-  // Ease out: the last digits settle slowly, as a counter should. `step`: money counts in whole units, not fillér.
-  const v = useTransform(k, (x) => value * (1 - Math.pow(1 - x, 3)))
+  // `step`: money counts in whole units, not fillér.
+  const v = useTransform(k, (x) => value * easeOut(x))
   const text = useTransform(v, (n) => format(Math.round(n / step) * step))
   return <motion.span className={`num ${className}`}>{text}</motion.span>
 }
@@ -66,7 +70,7 @@ type Ground = 'paper' | 'ink' | 'dark'
 interface SceneDef {
   id: string
   ground: Ground
-  aura?: string // a colour to glow behind the stage
+  aura: string // the colour of the light behind the stage (index.css .story-glow): any CSS colour, a theme variable too
   render: (p: P) => ReactNode
 }
 
@@ -75,6 +79,11 @@ const GROUND: Record<Ground, string> = {
   ink: 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900',
   dark: 'bg-zinc-950 text-zinc-50',
 }
+/** The backlight shows only where the ground is dark: paper is dark in the dark theme, ink in the light one. */
+const LIT: Record<Ground, string> = { paper: 'hidden dark:block', ink: 'dark:hidden', dark: '' }
+/** The light of a scene that has no colour of its own, or tells no good or bad: warm, like a stage's. Red is kept for
+ * what went wrong (more out than in), so spending habits and days are lit warm, not in the expense colour. */
+const WARM = 'oklch(78% 0.07 75)'
 /** The colour of the chrome (close button, segments) over each ground. */
 const SEG: Record<Ground, string> = { paper: 'text-ink', ink: 'text-zinc-50 dark:text-zinc-900', dark: 'text-zinc-50' }
 const CHROME: Record<Ground, string> = {
@@ -111,13 +120,7 @@ function Scene({ def, index, scroller, phone, still, setRef }: { def: SceneDef; 
       className={`relative ${phone ? 'h-dvh snap-start' : 'min-h-[190vh]'} ${GROUND[def.ground]}`}
     >
       <div className={`${phone ? 'h-full' : 'sticky top-0 h-dvh'} overflow-hidden`}>
-        {def.aura && (
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{ scale: auraScale, opacity: auraOpacity, background: `radial-gradient(ellipse 55% 50% at 50% 55%, ${def.aura}55, transparent 70%)` }}
-          />
-        )}
+        <motion.div aria-hidden className={`story-glow pointer-events-none absolute inset-0 ${LIT[def.ground]}`} style={{ scale: auraScale, opacity: auraOpacity, '--aura': def.aura } as MotionStyle} />
         <div className={`relative mx-auto flex h-full w-full max-w-5xl flex-col justify-center px-6 ${phone ? 'pt-16 pb-[max(2rem,env(safe-area-inset-bottom))]' : 'px-10'}`}>
           {def.render(p)}
         </div>
@@ -266,6 +269,106 @@ function Rhythm({ p, s }: { p: P; s: Story }) {
           {t.expenses}
         </span>
         {s.counted > 0 && <span className="num">{t.story.targetHit(s.hit, s.counted)}</span>}
+      </Reveal>
+    </div>
+  )
+}
+
+/** Months whose scores fall in the same run of this many points share a pile in the score scene. */
+const BIN = 3
+
+/** The glow behind the year's score: its tier's colour on the scale. */
+const TIER_GLOW: Record<Tier, string> = { healthy: 'var(--color-income)', coping: 'var(--color-wants)', vulnerable: 'var(--color-expense)' }
+
+/**
+ * The year's score as a gauge: the scored months land on the scale of the tiers one by one, then the needle sweeps to
+ * their average as the number counts up, both taking on the colour of each tier they pass.
+ */
+function YearScore({ p, s }: { p: P; s: Story }) {
+  const { t } = useApp()
+  const score = s.score!
+  const tier = tierOf(score)
+  const scores = s.months.flatMap((m) => (m.score === null ? [] : [m.score]))
+  // Each month a square in its tier's colour over its score (to BIN points), piled up in calendar order where months
+  // score alike, so a pile is as tall as the months it holds.
+  const piles = new Map<number, number>()
+  const marks = scores.map((x) => {
+    const bin = Math.floor(x / BIN)
+    const row = piles.get(bin) ?? 0
+    piles.set(bin, row + 1)
+    return { at: bin * BIN + 1, row, bg: TIERS.find((b) => b.tier === tierOf(x))!.bg }
+  })
+  const rows = Math.max(...piles.values())
+  const k = useWindow(p, 0.2, 0.6)
+  const n = useTransform(k, (x) => score * easeOut(x))
+  const shown = useTransform(n, (x) => String(Math.round(x)))
+  const left = useTransform(n, (x) => `${x}%`)
+  // The tier the needle is in, lighting its band and label: state that changes at most twice on the way up, so the
+  // frames between render nothing.
+  const [at, setAt] = useState(() => tierOf(Math.round(n.get())))
+  useMotionValueEvent(n, 'change', (x) => setAt(tierOf(Math.round(x))))
+  return (
+    <div>
+      <Reveal p={p} from={0} to={0.12}>
+        <p className={kicker}>{t.story.scoreTitle}</p>
+      </Reveal>
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <Reveal p={p} from={0.15} to={0.3}>
+          <p className={big}>
+            <motion.span className={`num transition-colors duration-300 ${TIER_TEXT[at]}`}>{shown}</motion.span>
+            <span className="ml-[0.15em] text-[0.3em] tracking-[-0.02em] opacity-50">/ 100</span>
+          </p>
+        </Reveal>
+        <Reveal p={p} from={0.55} to={0.7}>
+          <p className={`${h2} ${TIER_TEXT[tier]}`}>{t.tier[tier]}</p>
+        </Reveal>
+      </div>
+      <Reveal p={p} from={0.04} to={0.18} className="mt-10 md:mt-14">
+        {/* One progress variable drops every month's square in, in calendar order: no hook per square. */}
+        <motion.div className="[--sq:7px] md:[--sq:10px]" style={{ '--k': p } as CSSProperties} aria-hidden>
+          <div className="relative mb-2" style={{ height: `calc(${rows} * (var(--sq) + 2px))` }}>
+            {marks.map((m, j) => (
+              <span
+                key={j}
+                className={`absolute size-(--sq) ${m.bg}`}
+                style={
+                  {
+                    left: `clamp(var(--sq) / 2, ${m.at}%, 100% - var(--sq) / 2)`,
+                    bottom: `calc(${m.row} * (var(--sq) + 2px))`,
+                    '--in': `clamp(0, calc((var(--k) - ${0.08 + (j / marks.length) * 0.25}) * 8), 1)`,
+                    opacity: 'var(--in)',
+                    translate: '-50% calc((var(--in) - 1) * 16px)',
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
+          <div className="relative">
+            <div className={`${TIER_COLS} h-2.5 gap-px`}>
+              {TIERS.map((b) => (
+                <span key={b.tier} className={`block h-full transition-opacity duration-300 ${b.bg} ${b.tier === at ? '' : 'opacity-30'}`} />
+              ))}
+            </div>
+            <motion.span className="absolute -top-2 -bottom-2 w-[3px] -translate-x-1/2 bg-current" style={{ left }} />
+          </div>
+        </motion.div>
+        <div className={`${TIER_COLS} mt-4 gap-px text-xs whitespace-nowrap md:text-sm`}>
+          {TIERS.map((b, i) => {
+            const count = scores.filter((x) => tierOf(x) === b.tier).length
+            return (
+              <div key={b.tier} className={`flex flex-col gap-0.5 transition-opacity duration-300 ${i === TIERS.length - 1 ? 'items-end' : ''} ${b.tier === at ? '' : 'opacity-60'}`}>
+                <span className="font-medium">{t.tier[b.tier]}</span>
+                <span className="num opacity-70">
+                  {b.from}–{b.to}
+                </span>
+                {count > 0 && <span className="num">{t.story.scoreMonths(count)}</span>}
+              </div>
+            )
+          })}
+        </div>
+      </Reveal>
+      <Reveal p={p} from={0.6} to={0.75}>
+        <p className={sub}>{t.story.scoreSub(scores.length)}</p>
       </Reveal>
     </div>
   )
@@ -698,6 +801,7 @@ function Close({ p, s, onClose }: { p: P; s: Story; onClose: () => void }) {
       { label: t.story.vsSpent, value: money(s.spent) },
       { label: t.story.vsKept, value: money(s.kept), detail: s.income > 0 ? t.story.keptShare(f.pct.format(s.keptShare)) : undefined, tone: s.kept < 0 ? 'text-expense' : undefined },
       s.invested > 0 && { label: t.bucket.investments, value: money(s.invested), detail: s.counted ? t.story.sumHit(s.hit, s.counted) : undefined },
+      s.score !== undefined && { label: t.story.scoreTitle, value: String(s.score), detail: t.tier[tierOf(s.score)], tone: TIER_TEXT[tierOf(s.score)] },
       s.best !== undefined && { label: t.recapBest, value: f.month(s.best), detail: points(s.best) },
       s.hardest !== undefined && { label: t.story.hardestTitle, value: f.month(s.hardest), detail: points(s.hardest) },
       !!s.top && { label: t.recapTop, value: cat.get(s.top.id)?.name ?? '?', detail: `${money(s.top.amount)} · ${f.pct.format(s.top.share)}` },
@@ -789,21 +893,22 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
     if (!story) return []
     const s = story
     const list: (SceneDef | false)[] = [
-      { id: 'cover', ground: 'dark', render: () => <Cover s={s} phone={phone} /> },
-      s.income > 0 && { id: 'kept', ground: 'paper', render: (p) => <Kept p={p} s={s} /> },
-      { id: 'rhythm', ground: 'paper', render: (p) => <Rhythm p={p} s={s} /> },
-      s.best !== undefined && { id: 'best', ground: 'ink', render: (p) => <Best p={p} s={s} /> },
-      s.categories.length > 1 && { id: 'categories', ground: 'paper', render: (p) => <Categories p={p} s={s} /> },
-      !!s.top && { id: 'top', ground: 'ink', aura: cat.get(s.top.id)?.color, render: (p) => <Top p={p} s={s} /> },
-      s.spent > 0 && { id: 'habits', ground: 'paper', render: (p) => <Habits p={p} s={s} /> },
-      s.activeDays > 0 && { id: 'days', ground: 'paper', render: (p) => <Days p={p} s={s} /> },
-      !!s.regular && { id: 'regular', ground: 'ink', render: (p) => <Regular p={p} s={s} /> },
-      !!s.subs && { id: 'subs', ground: 'paper', render: (p) => <Subs p={p} s={s} /> },
-      !!s.abroad && { id: 'abroad', ground: 'ink', render: (p) => <Abroad p={p} s={s} /> },
-      s.tags.length > 0 && { id: 'tags', ground: 'paper', render: (p) => <Tags p={p} s={s} /> },
-      !!s.goals && { id: 'goals', ground: 'paper', render: (p) => <Goals p={p} s={s} goals={goals ?? []} year={year} /> },
-      !!s.vsLast && { id: 'versus', ground: 'ink', render: (p) => <Versus p={p} s={s} /> },
-      { id: 'close', ground: 'paper', render: (p) => <Close p={p} s={s} onClose={onClose} /> },
+      { id: 'cover', ground: 'dark', aura: WARM, render: () => <Cover s={s} phone={phone} /> },
+      s.income > 0 && { id: 'kept', ground: 'paper', aura: s.kept < 0 ? 'var(--color-expense)' : 'var(--color-income)', render: (p) => <Kept p={p} s={s} /> },
+      { id: 'rhythm', ground: 'paper', aura: WARM, render: (p) => <Rhythm p={p} s={s} /> },
+      s.score !== undefined && { id: 'score', ground: 'paper', aura: TIER_GLOW[tierOf(s.score)], render: (p) => <YearScore p={p} s={s} /> },
+      s.best !== undefined && { id: 'best', ground: 'ink', aura: WARM, render: (p) => <Best p={p} s={s} /> },
+      s.categories.length > 1 && { id: 'categories', ground: 'paper', aura: cat.get(s.categories[0].id)?.color ?? WARM, render: (p) => <Categories p={p} s={s} /> },
+      !!s.top && { id: 'top', ground: 'ink', aura: cat.get(s.top.id)?.color ?? WARM, render: (p) => <Top p={p} s={s} /> },
+      s.spent > 0 && { id: 'habits', ground: 'paper', aura: WARM, render: (p) => <Habits p={p} s={s} /> },
+      s.activeDays > 0 && { id: 'days', ground: 'paper', aura: WARM, render: (p) => <Days p={p} s={s} /> },
+      !!s.regular && { id: 'regular', ground: 'ink', aura: WARM, render: (p) => <Regular p={p} s={s} /> },
+      !!s.subs && { id: 'subs', ground: 'paper', aura: WARM, render: (p) => <Subs p={p} s={s} /> },
+      !!s.abroad && { id: 'abroad', ground: 'ink', aura: WARM, render: (p) => <Abroad p={p} s={s} /> },
+      s.tags.length > 0 && { id: 'tags', ground: 'paper', aura: WARM, render: (p) => <Tags p={p} s={s} /> },
+      !!s.goals && { id: 'goals', ground: 'paper', aura: 'var(--color-income)', render: (p) => <Goals p={p} s={s} goals={goals ?? []} year={year} /> },
+      !!s.vsLast && { id: 'versus', ground: 'ink', aura: s.vsLast.kept < s.vsLast.prevKept ? 'var(--color-expense)' : 'var(--color-income)', render: (p) => <Versus p={p} s={s} /> },
+      { id: 'close', ground: 'paper', aura: s.score !== undefined ? TIER_GLOW[tierOf(s.score)] : WARM, render: (p) => <Close p={p} s={s} onClose={onClose} /> },
     ]
     return list.filter((x): x is SceneDef => !!x)
   }, [story, phone, cat, goals, year, onClose])

@@ -6,7 +6,7 @@ import { byMonth, earned, fold, hitTarget, isSpending, monthScore, savedInYear, 
 export interface StoryMonth {
   income: number
   spent: number // needs and wants
-  score: number | null // null without income
+  score: number | null // null without income, and while the month runs (as everywhere else: it is scored once over)
 }
 
 export interface Story {
@@ -20,6 +20,7 @@ export interface Story {
   months: StoryMonth[] // 12
   best?: number // month index with the highest score (ties: more kept)
   hardest?: number // lowest score, only when it differs from best
+  score?: number // the scored months' average, rounded: the Year page's average; none without a scored month
   hit: number // months that invested their target share
   counted: number // months with income
   categories: { id: string; amount: number; share: number; count: number }[] // spending, desc
@@ -66,7 +67,7 @@ export function yearStory(o: StoryInput): Story {
   const monthSums = byMonth(txs, year, fromSavings)
   const key = (i: number) => `${year}-${String(i + 1).padStart(2, '0')}`
   const months: StoryMonth[] = monthSums.map((s, i) => {
-    const sc = monthScore(s, o.ratiosAt(key(i)))
+    const sc = key(i) < now.slice(0, 7) ? monthScore(s, o.ratiosAt(key(i))) : null
     return { income: earned(s), spent: s.buckets.needs + s.buckets.wants, score: sc ? sc.score : null }
   })
   const withIncome = monthSums.map((s, i) => [s, i] as const).filter(([s]) => earned(s) > 0)
@@ -75,11 +76,13 @@ export function yearStory(o: StoryInput): Story {
   let best: number | undefined
   let hardest: number | undefined
   for (const [, i] of withIncome) {
-    const sc = months[i].score!
+    const sc = months[i].score
+    if (sc === null) continue
     if (best === undefined || sc > months[best].score! || (sc === months[best].score && keptOf(i) > keptOf(best))) best = i
     if (hardest === undefined || sc < months[hardest].score! || (sc === months[hardest].score && keptOf(i) < keptOf(hardest))) hardest = i
   }
   if (hardest === best) hardest = undefined
+  const scores = months.flatMap((m) => (m.score === null ? [] : [m.score]))
 
   const spending = txs.filter(isSpending)
   const byCat = new Map<string, { amount: number; count: number; months: number[] }>()
@@ -207,6 +210,7 @@ export function yearStory(o: StoryInput): Story {
     months,
     best,
     hardest,
+    score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : undefined,
     hit,
     counted: withIncome.length,
     categories,
