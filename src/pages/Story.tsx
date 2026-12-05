@@ -7,7 +7,7 @@
  *
  * Motion+ has ready parts for several of these (AnimateNumber, split text); as with Badge.tsx, these are our own.
  */
-import { motion, useInView, useMotionTemplate, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
+import { motion, useInView, useMotionTemplate, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowLeft, Hash, X } from '@phosphor-icons/react'
@@ -18,6 +18,8 @@ import { squarify } from '../charts'
 import { ICONS } from '../icons'
 import { Button, TIER_TEXT, useApp, usePhone } from '../ui'
 import { TIER_COLS, TIERS } from './Month'
+import { Backlight } from '../Backlight'
+import type { Light } from '../ambient'
 
 // --- Progress helpers -----------------------------------------------------
 
@@ -70,20 +72,16 @@ type Ground = 'paper' | 'ink' | 'dark'
 interface SceneDef {
   id: string
   ground: Ground
-  aura: string // the colour of the light behind the stage (index.css .story-glow): any CSS colour, a theme variable too
+  // What the scene's picture shows, as the colours of the light behind it (Backlight.tsx): any CSS colour, theme
+  // variables too, each with its share. Empty: the warm light of a stage, for scenes with no colour of their own or
+  // that tell no good or bad. Red is kept for what went wrong (more out than in), so spending habits and days are warm.
+  light: Light
   render: (p: P) => ReactNode
 }
 
-const GROUND: Record<Ground, string> = {
-  paper: 'bg-panel text-ink',
-  ink: 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900',
-  dark: 'bg-zinc-950 text-zinc-50',
-}
-/** The backlight shows only where the ground is dark: paper is dark in the dark theme, ink in the light one. */
-const LIT: Record<Ground, string> = { paper: 'hidden dark:block', ink: 'dark:hidden', dark: '' }
-/** The light of a scene that has no colour of its own, or tells no good or bad: warm, like a stage's. Red is kept for
- * what went wrong (more out than in), so spending habits and days are lit warm, not in the expense colour. */
-const WARM = 'oklch(78% 0.07 75)'
+/** The ground of each, painted by the story's one lamp (Backlight.tsx), and the text over it. */
+const GROUND: Record<Ground, string> = { paper: 'bg-panel', ink: 'bg-zinc-900 dark:bg-zinc-100', dark: 'bg-zinc-950' }
+const TEXT: Record<Ground, string> = { paper: 'text-ink', ink: 'text-zinc-50 dark:text-zinc-900', dark: 'text-zinc-50' }
 /** The colour of the chrome (close button, segments) over each ground. */
 const SEG: Record<Ground, string> = { paper: 'text-ink', ink: 'text-zinc-50 dark:text-zinc-900', dark: 'text-zinc-50' }
 const CHROME: Record<Ground, string> = {
@@ -107,8 +105,6 @@ function Scene({ def, index, scroller, phone, still, setRef }: { def: SceneDef; 
   }, [phone, inView, spring])
   const one = useMotionValue(1)
   const p = still ? one : phone ? spring : scrolled
-  const auraScale = useTransform(p, [0, 0.6], [0.6, 1])
-  const auraOpacity = useTransform(p, [0, 0.4], [0, 1])
 
   return (
     <section
@@ -117,10 +113,9 @@ function Scene({ def, index, scroller, phone, still, setRef }: { def: SceneDef; 
         setRef(index, el)
       }}
       aria-label={def.id}
-      className={`relative ${phone ? 'h-dvh snap-start' : 'min-h-[190vh]'} ${GROUND[def.ground]}`}
+      className={`relative ${phone ? 'h-dvh snap-start' : 'min-h-[190vh]'} ${TEXT[def.ground]}`}
     >
       <div className={`${phone ? 'h-full' : 'sticky top-0 h-dvh'} overflow-hidden`}>
-        <motion.div aria-hidden className={`story-glow pointer-events-none absolute inset-0 ${LIT[def.ground]}`} style={{ scale: auraScale, opacity: auraOpacity, '--aura': def.aura } as MotionStyle} />
         <div className={`relative mx-auto flex h-full w-full max-w-5xl flex-col justify-center px-6 ${phone ? 'pt-16 pb-[max(2rem,env(safe-area-inset-bottom))]' : 'px-10'}`}>
           {def.render(p)}
         </div>
@@ -254,7 +249,7 @@ function Rhythm({ p, s }: { p: P; s: Story }) {
         <h2 className={h2}>{t.story.rhythmTitle}</h2>
         <p className={sub}>{t.story.rhythmSub}</p>
       </Reveal>
-      <div className="mt-10 grid h-[32vh] min-h-40 grid-cols-12 gap-1 md:h-[36vh] md:gap-3">
+      <div data-picture className="mt-10 grid h-[32vh] min-h-40 grid-cols-12 gap-1 md:h-[36vh] md:gap-3">
         {s.months.map((m, i) => (
           <MonthBars key={i} p={p} i={i} income={m.income} spent={m.spent} max={max} label={f.monthShort(i)} mark={i === s.best ? '★' : i === s.hardest ? '▽' : undefined} />
         ))}
@@ -325,7 +320,7 @@ function YearScore({ p, s }: { p: P; s: Story }) {
       </div>
       <Reveal p={p} from={0.04} to={0.18} className="mt-10 md:mt-14">
         {/* One progress variable drops every month's square in, in calendar order: no hook per square. */}
-        <motion.div className="[--sq:7px] md:[--sq:10px]" style={{ '--k': p } as CSSProperties} aria-hidden>
+        <motion.div data-picture className="[--sq:7px] md:[--sq:10px]" style={{ '--k': p } as CSSProperties} aria-hidden>
           <div className="relative mb-2" style={{ height: `calc(${rows} * (var(--sq) + 2px))` }}>
             {marks.map((m, j) => (
               <span
@@ -411,7 +406,7 @@ function Tiles({ p, s, cat }: { p: P; s: Story; cat: Map<string, Category> }) {
   const H = 62
   const rects = useMemo(() => squarify(rows.map((r) => r.amount), W, H), [rows])
   return (
-    <motion.div className="relative w-full" style={{ aspectRatio: `${W} / ${H}`, '--k': p } as CSSProperties}>
+    <motion.div data-picture className="relative w-full" style={{ aspectRatio: `${W} / ${H}`, '--k': p } as CSSProperties}>
       {rects.map((r, i) => {
         const c = cat.get(rows[i].id)
         const start = 0.05 + (i / rects.length) * 0.5
@@ -490,7 +485,7 @@ function Top({ p, s }: { p: P; s: Story }) {
   const rotate = useTransform(k, [0, 1], [-12, 0])
   return (
     <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-      <motion.div className="grid place-items-center" style={{ scale, rotate, opacity: k, color: c?.color }}>
+      <motion.div data-picture className="grid place-items-center" style={{ scale, rotate, opacity: k, color: c?.color }}>
         {I ? <I size={200} weight="duotone" className="md:size-[280px]" /> : <span className="size-40 rounded-full" style={{ background: c?.color }} />}
       </motion.div>
       <div>
@@ -523,7 +518,7 @@ function Habits({ p, s }: { p: P; s: Story }) {
         <h2 className={h2}>{t.story.habitsTitle}</h2>
         {s.topWeekday !== undefined && <p className={sub}>{t.story.weekdayLine(f.weekday(s.topWeekday))}</p>}
       </Reveal>
-      <motion.div className="mt-10 grid grid-cols-7 gap-2 md:gap-4" style={{ '--k': p } as CSSProperties}>
+      <motion.div data-picture className="mt-10 grid grid-cols-7 gap-2 md:gap-4" style={{ '--k': p } as CSSProperties}>
         {s.weekdays.map((v, i) => (
           <div key={i} className="flex flex-col items-center gap-2">
             <div className="flex h-36 w-full items-end md:h-48">
@@ -581,7 +576,7 @@ function Days({ p, s }: { p: P; s: Story }) {
         <h2 className={h2}>{t.story.daysTitle}</h2>
         <p className={sub}>{t.story.activeDays(s.activeDays)}</p>
       </Reveal>
-      <motion.svg viewBox={`0 0 ${weeks * 10} 70`} className="mt-8 w-full" style={{ '--k': p } as CSSProperties} aria-hidden>
+      <motion.svg data-picture viewBox={`0 0 ${weeks * 10} 70`} className="mt-8 w-full" style={{ '--k': p } as CSSProperties} aria-hidden>
         {cells.map((c, i) => {
           const start = 0.1 + (i / cells.length) * 0.55
           return (
@@ -619,7 +614,7 @@ function Regular({ p, s }: { p: P; s: Story }) {
         <p className={kicker}>{t.story.regularTitle}</p>
         <h2 className={`${big} mt-3 break-words`}>{r.note}</h2>
       </Reveal>
-      <div className="num mx-auto w-full max-w-sm bg-zinc-50 px-6 py-5 font-mono text-sm text-zinc-900 shadow-[6px_6px_0_rgb(0_0_0/0.15)]">
+      <div data-picture className="num mx-auto w-full max-w-sm bg-zinc-50 px-6 py-5 font-mono text-sm text-zinc-900 shadow-[6px_6px_0_rgb(0_0_0/0.15)]">
         <Reveal p={p} from={0.3} to={0.4} y={8} className="border-b border-dashed border-zinc-400 pb-3 text-center text-xs tracking-[0.2em] uppercase">
           {s.year}
         </Reveal>
@@ -716,7 +711,7 @@ function Goals({ p, s, goals, year }: { p: P; s: Story; goals: Goal[]; year: num
           {t.story.goalsSub(money(g.saved))} {t.story.goalsReached(g.reached, g.count)}
         </p>
       </Reveal>
-      <motion.ul className="mt-8 grid gap-4" style={{ '--k': p } as CSSProperties}>
+      <motion.ul data-picture className="mt-8 grid gap-4" style={{ '--k': p } as CSSProperties}>
         {goals.slice(0, 5).map((x, i) => {
           const y = savedInYear(x, year)
           return (
@@ -873,6 +868,7 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
   const scroller = useRef<HTMLDivElement>(null)
   const sections = useRef<(HTMLElement | null)[]>([])
   const [at, setAt] = useState(0)
+  const [lamp, setLamp] = useState(0) // the scene the lamp behind the story shows
 
   const txs = useLiveQuery(() => db.txs.where('date').between(`${year}-01-01`, `${year}-12-31`, true, true).toArray(), [year])
   const prevTxs = useLiveQuery(() => db.txs.where('date').between(`${year - 1}-01-01`, `${year - 1}-12-31`, true, true).toArray(), [year])
@@ -892,23 +888,25 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
   const scenes = useMemo<SceneDef[]>(() => {
     if (!story) return []
     const s = story
+    const colour = (id: string) => cat.get(id)?.color
+    const scored = s.months.flatMap((m) => (m.score === null ? [] : [tierOf(m.score)]))
     const list: (SceneDef | false)[] = [
-      { id: 'cover', ground: 'dark', aura: WARM, render: () => <Cover s={s} phone={phone} /> },
-      s.income > 0 && { id: 'kept', ground: 'paper', aura: s.kept < 0 ? 'var(--color-expense)' : 'var(--color-income)', render: (p) => <Kept p={p} s={s} /> },
-      { id: 'rhythm', ground: 'paper', aura: WARM, render: (p) => <Rhythm p={p} s={s} /> },
-      s.score !== undefined && { id: 'score', ground: 'paper', aura: TIER_GLOW[tierOf(s.score)], render: (p) => <YearScore p={p} s={s} /> },
-      s.best !== undefined && { id: 'best', ground: 'ink', aura: WARM, render: (p) => <Best p={p} s={s} /> },
-      s.categories.length > 1 && { id: 'categories', ground: 'paper', aura: cat.get(s.categories[0].id)?.color ?? WARM, render: (p) => <Categories p={p} s={s} /> },
-      !!s.top && { id: 'top', ground: 'ink', aura: cat.get(s.top.id)?.color ?? WARM, render: (p) => <Top p={p} s={s} /> },
-      s.spent > 0 && { id: 'habits', ground: 'paper', aura: WARM, render: (p) => <Habits p={p} s={s} /> },
-      s.activeDays > 0 && { id: 'days', ground: 'paper', aura: WARM, render: (p) => <Days p={p} s={s} /> },
-      !!s.regular && { id: 'regular', ground: 'ink', aura: WARM, render: (p) => <Regular p={p} s={s} /> },
-      !!s.subs && { id: 'subs', ground: 'paper', aura: WARM, render: (p) => <Subs p={p} s={s} /> },
-      !!s.abroad && { id: 'abroad', ground: 'ink', aura: WARM, render: (p) => <Abroad p={p} s={s} /> },
-      s.tags.length > 0 && { id: 'tags', ground: 'paper', aura: WARM, render: (p) => <Tags p={p} s={s} /> },
-      !!s.goals && { id: 'goals', ground: 'paper', aura: 'var(--color-income)', render: (p) => <Goals p={p} s={s} goals={goals ?? []} year={year} /> },
-      !!s.vsLast && { id: 'versus', ground: 'ink', aura: s.vsLast.kept < s.vsLast.prevKept ? 'var(--color-expense)' : 'var(--color-income)', render: (p) => <Versus p={p} s={s} /> },
-      { id: 'close', ground: 'paper', aura: s.score !== undefined ? TIER_GLOW[tierOf(s.score)] : WARM, render: (p) => <Close p={p} s={s} onClose={onClose} /> },
+      { id: 'cover', ground: 'dark', light: [], render: () => <Cover s={s} phone={phone} /> },
+      s.income > 0 && { id: 'kept', ground: 'paper', light: [[s.kept < 0 ? 'var(--color-expense)' : 'var(--color-income)', 1]], render: (p) => <Kept p={p} s={s} /> },
+      { id: 'rhythm', ground: 'paper', light: [['var(--color-income)', s.income], ['var(--color-expense)', s.spent]], render: (p) => <Rhythm p={p} s={s} /> },
+      s.score !== undefined && { id: 'score', ground: 'paper', light: Object.entries(TIER_GLOW).map(([tier, c]) => [c, scored.filter((x) => x === tier).length]), render: (p) => <YearScore p={p} s={s} /> },
+      s.best !== undefined && { id: 'best', ground: 'ink', light: [], render: (p) => <Best p={p} s={s} /> },
+      s.categories.length > 1 && { id: 'categories', ground: 'paper', light: s.categories.slice(0, 9).flatMap((r): Light => (colour(r.id) ? [[colour(r.id)!, r.share]] : [])), render: (p) => <Categories p={p} s={s} /> },
+      !!s.top && { id: 'top', ground: 'ink', light: colour(s.top.id) ? [[colour(s.top.id)!, 1]] : [], render: (p) => <Top p={p} s={s} /> },
+      s.spent > 0 && { id: 'habits', ground: 'paper', light: [], render: (p) => <Habits p={p} s={s} /> },
+      s.activeDays > 0 && { id: 'days', ground: 'paper', light: [], render: (p) => <Days p={p} s={s} /> },
+      !!s.regular && { id: 'regular', ground: 'ink', light: [], render: (p) => <Regular p={p} s={s} /> },
+      !!s.subs && { id: 'subs', ground: 'paper', light: [], render: (p) => <Subs p={p} s={s} /> },
+      !!s.abroad && { id: 'abroad', ground: 'ink', light: [], render: (p) => <Abroad p={p} s={s} /> },
+      s.tags.length > 0 && { id: 'tags', ground: 'paper', light: [], render: (p) => <Tags p={p} s={s} /> },
+      !!s.goals && { id: 'goals', ground: 'paper', light: [['var(--color-income)', 1]], render: (p) => <Goals p={p} s={s} goals={goals ?? []} year={year} /> },
+      !!s.vsLast && { id: 'versus', ground: 'ink', light: [[s.vsLast.kept < s.vsLast.prevKept ? 'var(--color-expense)' : 'var(--color-income)', 1]], render: (p) => <Versus p={p} s={s} /> },
+      { id: 'close', ground: 'paper', light: s.score !== undefined ? [[TIER_GLOW[tierOf(s.score)], 1]] : [], render: (p) => <Close p={p} s={s} onClose={onClose} /> },
     ]
     return list.filter((x): x is SceneDef => !!x)
   }, [story, phone, cat, goals, year, onClose])
@@ -919,14 +917,21 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
     if (!el) return
     const on = () => {
       const mid = el.scrollTop + el.clientHeight / 2
-      let i = 0
-      sections.current.forEach((sec, j) => sec && sec.offsetTop <= mid && (i = j))
+      // The lamp turns late, once the scene before has all but left: a new scene starts nearly blank (its reveals run
+      // on scroll), while the old one's text would sit on the new ground.
+      const late = el.scrollTop + el.clientHeight * (phone ? 0.5 : 0.12)
+      let [i, l] = [0, 0]
+      sections.current.forEach((sec, j) => {
+        if (sec && sec.offsetTop <= mid) i = j
+        if (sec && sec.offsetTop <= late) l = j
+      })
       setAt(i)
+      setLamp(l)
     }
     on()
     el.addEventListener('scroll', on, { passive: true })
     return () => el.removeEventListener('scroll', on)
-  }, [scenes.length])
+  }, [scenes.length, phone])
 
   const go = (i: number) => {
     const sec = sections.current[Math.max(0, Math.min(scenes.length - 1, i))]
@@ -967,7 +972,7 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
         {phone ? (
           <div className="flex gap-1 px-3 pt-3" role="progressbar" aria-valuemin={1} aria-valuemax={scenes.length} aria-valuenow={at + 1} aria-label={t.story.progress(at + 1, scenes.length)}>
             {scenes.map((sc, i) => (
-              <span key={sc.id} className={`h-0.5 flex-1 transition-colors duration-300 ${SEG[scenes[at].ground]} ${i <= at ? 'bg-current' : 'bg-current/25'}`} />
+              <span key={sc.id} className={`h-0.5 flex-1 transition-colors duration-300 ${SEG[scenes[lamp].ground]} ${i <= at ? 'bg-current' : 'bg-current/25'}`} />
             ))}
           </div>
         ) : (
@@ -977,7 +982,7 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
           type="button"
           onClick={onClose}
           aria-label={t.story.close}
-          className={`pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 grid size-11 place-items-center transition-colors md:top-4 md:right-4 ${CHROME[scenes[at].ground]}`}
+          className={`pointer-events-auto absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 grid size-11 place-items-center transition-colors md:top-4 md:right-4 ${CHROME[scenes[lamp].ground]}`}
         >
           <X size={20} />
         </button>
@@ -992,6 +997,7 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
         </div>
       )}
 
+      <Backlight light={scenes[lamp].light} ground={GROUND[scenes[lamp].ground]} />
       {scenes.map((def, i) => (
           <Scene key={def.id} def={def} index={i} scroller={scroller} phone={phone} still={still} setRef={(j, el) => (sections.current[j] = el)} />
       ))}

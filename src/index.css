@@ -268,22 +268,29 @@ dialog.palette::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
-/* The year story's backlight (pages/Story.tsx), on its dark grounds: the scene's colour (--aura) made vivid at one
-   lightness, so it reads as light and not as grey fog, in a core and a wide ambient that both ease out. The noise in
-   the mask dithers it: WebKitGTK draws gradients without dithering, and a dark one showed rings on 8-bit screens. */
-.story-glow {
-  --glow: var(--aura);
-  background:
-    radial-gradient(ellipse 34% 40% at 50% 54%, color-mix(in oklab, var(--glow) 30%, transparent), 35%, transparent),
-    radial-gradient(ellipse 75% 75% at 50% 58%, color-mix(in oklab, var(--glow) 16%, transparent), 30%, transparent);
-  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .3 0 0 0 .79'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  -webkit-mask-image: var(--noise);
-  mask-image: var(--noise);
+/* The year story's backlight (Backlight.tsx): one lamp fixed behind every scene, a tiny canvas stretched over a box
+   past the screen (--bl-over), the stretch itself the blur (no CSS filter: WebKitGTK drops a blurred layer this large,
+   so fullscreen went unlit). A static grain dithers it: WebKitGTK draws gradients and stretched canvases without
+   dithering, so dark light bands on 8-bit screens; blended with overlay, it leaves black black. */
+.bl {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  contain: strict;
 }
-@supports (color: oklch(from red 0.66 calc(c * 2) h)) {
-  .story-glow {
-    --glow: oklch(from var(--aura) 0.66 calc(c * 2) h);
-  }
+.bl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  opacity: var(--bl-grain);
+}
+.bl-box {
+  position: absolute;
+  inset: var(--bl-over);
+  width: calc(100% - 2 * var(--bl-over));
+  height: calc(100% - 2 * var(--bl-over));
 }
 
 /* Thin themed scrollbars instead of the OS ones. */
